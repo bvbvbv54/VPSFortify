@@ -1,0 +1,12 @@
+name: Validate
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  shell-and-behavior:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t vpsfortify-test -f tests/integration/Dockerfile .
+      - run: docker run --rm --network none vpsfortify-test
+      - run: docker run --rm --network none --cap-add NET_ADMIN vpsfortify-test bash tests/integration/nft.sh

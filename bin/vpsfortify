@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export LC_ALL=C
+unset CDPATH ENV BASH_ENV PYTHONPATH PYTHONHOME
+ROOT=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd -P)
+readonly ROOT
+PYTHON=/usr/bin/python3
+[[ -x $PYTHON ]] || {
+    printf '[FAIL] Python 3 is required for safe state and reports\n' >&2
+    exit 1
+}
+readonly PYTHON
+FORMAT=terminal QUIET=0 PROFILE=recommended MODULES=ssh,firewall,fail2ban,updates
+ADMIN_USER='' SSH_PORT=keep SSH_ALLOW_USERS='' SSH_DISABLE_FORWARDING=no
+APP_TCP_PORTS='' APP_UDP_PORTS='' FIREWALL_REVIEWED=no STRICT_REVIEWED=no
+ROLLBACK_SECONDS=180 SECURITY_UPDATES=automatic SERVICE='' SERVICE_REVIEWED=no HEALTH_URL='' AGE_RECIPIENT=''
+TLS_HOST='' TLS_PORT=443
+DRY_RUN=0 APPROVE=no REFRESH=0 RUN_ARG='' TOKEN='' RUN_ID='' COMPLETED=0 AUTOMATIC=0
+source "$ROOT/core/logger.sh"
+source "$ROOT/core/config.sh"
+source "$ROOT/core/detect.sh"
+source "$ROOT/core/transaction.sh"
+source "$ROOT/core/execution.sh"
+source "$ROOT/adapters/packages/apt.sh"
+for module_file in "$ROOT"/modules/*/module.sh; do
+    # shellcheck disable=SC1090
+    source "$module_file"
+done
+source "$ROOT/tui/menu.sh"
+help_text() {
+    cat <<'EOF'
+VPSFortify 0.1.0-dev — Linux VPS security controls and assessment
+Usage: vpsfortify [command] [options]
+
+audit | verify | status       Read-only assessment (default writes temporary reports only)
+plan                         Show proposed operations without changes
+harden                       Apply reviewed controls with independent rollback
+confirm                      Commit SSH/firewall transaction from a separate SSH login
+updates check|apply          Cached update assessment / explicit security upgrades
+recover assess|preserve|plan  Read-only assessment / local evidence / rebuild guidance
+backup list                  List local toolkit transactions
+rollback                     Restore --run-id (packages cannot be undone)
+monitor baseline|enable|disable|status
+report                       Current assessment in selected format
+scanner list|health          Inspect scanner registry and engine health
+scanner install ENGINE       Explicit scanner installation (requires approval and network flags)
+scanner update TARGET        Explicit vulnerability database update
+scanner scan                 Quick, full or post-breach read-only scan
+
+Options:
+  --profile recommended|strict|custom|audit
+  --config FILE              Strict key=value data; never executed
+  --module NAME[,NAME]       Select modules (audit or apply)
+  --format terminal|json|markdown|html
+  --dry-run                  Plan only; no state or configuration changes
+  --approve                  Approve reviewed changes; never bypasses access checks
+  --refresh                  Explicit metadata refresh for updates check
+  --run-id ID --token TOKEN  Transaction selection/connection confirmation
+  --quiet --verbose --no-color --non-interactive
+  --help --version
+
+Exit: 0 complete/pass, 1 execution/refusal, 2 failed findings, 3 incomplete assessment.
+Apply is experimental pending disposable VM integration and reboot testing.
+EOF
+}
+COMMAND=${1:-menu}
+[[ $# -eq 0 ]] || shift
+case $COMMAND in --help | -h)
+    help_text
+    exit 0
+    ;;
+--version)
+    printf 'VPSFortify 0.1.0-dev\n'
+    exit 0
+    ;;
+esac
+SUBCOMMAND=
+if [[ ${1:-} != -* && -n ${1:-} ]]; then
+    SUBCOMMAND=$1
+    shift
+fi
+if [[ $COMMAND == scanner || $COMMAND == scan ]]; then
+    [[ -n $SUBCOMMAND ]] || SUBCOMMAND=scan
+    exec "$PYTHON" "$ROOT/scanning/cli.py" "$SUBCOMMAND" "$@"
+fi
+CONFIG='' MODULE_OVERRIDE='' MODULE_SET=0 NONINTERACTIVE=0
+while (($#)); do
+    case $1 in
+        --config | --profile | --module | --format | --run-id | --token)
+            (($# >= 2)) || die "Missing value for $1"
+            case $1 in
+                --config) CONFIG=$2 ;;
+                --profile) PROFILE=$2 ;;
+                --module)
+                    MODULE_OVERRIDE=$2
+                    MODULE_SET=1
+                    ;;
+                --format) FORMAT=$2 ;;
+                --run-id) RUN_ARG=$2 ;;
+                --token) TOKEN=$2 ;;
+            esac
+            shift 2
+            ;;
+        --dry-run)
+            DRY_RUN=1
+            shift
+            ;;
+        --approve)
+            APPROVE=yes
+            shift
+            ;;
+        --refresh)
+            REFRESH=1
+            shift
+            ;;
+        --automatic)
+            AUTOMATIC=1
+            shift
+            ;;
+        --quiet)
+            QUIET=1
+            shift
+            ;;
+        --no-color | --verbose) shift ;;
+        --non-interactive)
+            NONINTERACTIVE=1
+            shift
+            ;;
+        --help | -h)
+            help_text
+            exit 0
+            ;;
+        *) die "Unknown option: $1" ;;
+    esac
+done
+case $PROFILE in
+    recommended | strict | audit) config_load "$ROOT/profiles/$PROFILE.conf" ;;
+    custom) ;;
+    *) die 'Unknown profile' ;;
+esac
+[[ -z $CONFIG ]] || config_load "$CONFIG"
+[[ $MODULE_SET == 0 ]] || MODULES=$MODULE_OVERRIDE
+case $FORMAT in terminal | json | markdown | html) ;; *) die 'Unknown report format' ;; esac
+config_validate
+module_list "$MODULES"
+detect_system
+[[ -z $ADMIN_USER ]] || ssh_context || true
+WORK=$(mktemp -d /tmp/vpsfortify.XXXXXXXXXX)
+readonly WORK
+FINDINGS=$WORK/findings.jsonl
+trap 'rm -rf -- "$WORK"' EXIT
+case $COMMAND in
+    menu)
+        [[ $NONINTERACTIVE == 0 && -t 0 && -t 1 ]] || {
+            help_text
+            exit 0
+        }
+        tui_main
+        ;;
+    audit | verify | status | report)
+        if [[ $MODULE_SET == 1 ]]; then run_audit "$MODULES"; else run_audit "$KNOWN_MODULES"; fi
+        ;;
+    plan) plan_run ;;
+    harden) harden_run ;;
+    confirm) confirm_run ;;
+    updates) updates_command "${SUBCOMMAND:-check}" ;;
+    recover) recovery_command "${SUBCOMMAND:-assess}" ;;
+    backup)
+        [[ $SUBCOMMAND == list ]] || die 'Use backup list'
+        [[ -d /var/lib/vpsfortify ]] || {
+            printf 'No toolkit state exists\n'
+            exit 0
+        }
+        state list
+        ;;
+    rollback)
+        [[ -n $RUN_ARG ]] || die 'rollback requires --run-id; module-only rollback is not supported'
+        lock_state
+        rollback_run "$RUN_ARG"
+        ;;
+    monitor) monitor_command "${SUBCOMMAND:-status}" ;;
+    *) die "Unknown command: $COMMAND" ;;
+esac
