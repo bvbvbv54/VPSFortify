@@ -9,7 +9,6 @@ X-Python3-Version: >= 3.10
 Homepage: https://github.com/bvbvbv54/VPSFortify
 Vcs-Git: https://github.com/bvbvbv54/VPSFortify.git -b packaging/debian
 Vcs-Browser: https://github.com/bvbvbv54/VPSFortify/tree/packaging/debian
-Testsuite: autopkgtest
 
 Package: vpsfortify
 Architecture: linux-any

@@ -1,0 +1,8 @@
+# The initial upload must reference an ITP in debian/changelog; the maintainer
+# has not filed the ITP yet. This override expires when the ITP number is added.
+vpsfortify: initial-upload-closes-no-bugs
+
+# apt.sh checks dpkg locks and dpkg --audit before any package operation.
+# worker.py copies only the dpkg status inventory into the isolated Grype input.
+vpsfortify: uses-dpkg-database-directly [usr/share/vpsfortify/adapters/packages/apt.sh]
+vpsfortify: uses-dpkg-database-directly [usr/share/vpsfortify/security/worker.py]
