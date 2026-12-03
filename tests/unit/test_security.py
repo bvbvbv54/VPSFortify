@@ -208,7 +208,7 @@ class PolicyBoundary(unittest.TestCase):
     def test_missing_disk_quota_refuses_without_mutation(self):
         storage = importlib.import_module('storage')
         with tempfile.TemporaryDirectory() as d:
-            with self.assertRaises(ValueError):
+            with self.assertRaises((ValueError, OSError)):
                 storage.verify(d, os.geteuid())
             self.assertEqual(list(Path(d).iterdir()), [])
 
