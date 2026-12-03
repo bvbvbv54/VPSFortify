@@ -25,7 +25,15 @@ ENV = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C'}
 def run(args, good=True):
     p = subprocess.run(args, env=ENV, capture_output=True, text=True, timeout=180)
     if good and p.returncode:
-        raise AssertionError((args, p.returncode, p.stdout[-1000:], p.stderr[-2000:]))
+        detail = ''
+        if args[:2] == ['/usr/bin/systemctl', 'start']:
+            unit = args[-1]
+            status = subprocess.run(['/usr/bin/systemctl', 'status', '--no-pager', unit],
+                                    env=ENV, capture_output=True, text=True, timeout=30)
+            journal = subprocess.run(['/usr/bin/journalctl', '-u', unit, '-n', '60', '--no-pager'],
+                                     env=ENV, capture_output=True, text=True, timeout=30)
+            detail = status.stdout + status.stderr + journal.stdout + journal.stderr
+        raise AssertionError((args, p.returncode, p.stdout[-1000:], p.stderr[-2000:], detail[-6000:]))
     return p
 
 
