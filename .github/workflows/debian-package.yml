@@ -40,8 +40,8 @@ jobs:
         run: |
           sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg sid /srv/sid-amd64-sbuild https://deb.debian.org/debian
           sudo sbuild-adduser "$USER"
-          sudo schroot -c sid-amd64-sbuild -- apt-get update
-          sudo schroot -c sid-amd64-sbuild -- apt-get install -y piuparts
+          sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-get update
+          sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-get install -y piuparts
       - name: Build Debian source and binary packages
         run: |
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
