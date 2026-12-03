@@ -1,0 +1,76 @@
+Description: Add a disposable VM regression for the Debian binary package
+ The packaging workflow uses this branch-only mode to install and exercise the
+ candidate .deb while checking host configuration preservation and lifecycle state.
+ This change affects integration-test code only.
+Author: Mohamed Habib Elkateb <elkateb.mohamedhabib@gmail.com>
+Forwarded: not-needed
+
+diff --git a/tests/integration/vm.sh b/tests/integration/vm.sh
+index dd75ef0..7677207 100755
+--- a/tests/integration/vm.sh
++++ b/tests/integration/vm.sh
+@@ -97,6 +97,64 @@ done
+     exit 1
+ }
+ printf 'PASS: disposable Ubuntu VM booted and cloud-init completed\n'
++if [[ ${VM_PACKAGE_ONLY:-0} == 1 ]]; then
++    [[ -f ${VM_DEB_PATH:-} ]] || {
++        printf 'VM_DEB_PATH must identify the package built for this run\n' >&2
++        exit 1
++    }
++    base64 -w0 "$VM_DEB_PATH" | "${SSH[@]}" 'base64 -d | sudo tee /var/tmp/vpsfortify.deb >/dev/null'
++    "${SSH[@]}" 'sudo bash -s' <<'GUEST'
++set -Eeuo pipefail
++snapshot() {
++    for path in /etc/ssh/sshd_config /etc/nftables.conf /etc/passwd /etc/group; do
++        if [[ -f $path ]]; then sha256sum "$path"; else printf 'missing %s\n' "$path"; fi
++    done
++}
++before=$(snapshot)
++sudo apt-get install -y /var/tmp/vpsfortify.deb
++[[ $before == "$(snapshot)" ]] || {
++    printf 'Package installation changed protected host configuration or account files\n' >&2
++    exit 1
++}
++for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers; do
++    [[ ! -e $path ]] || { printf 'Package installation created toolkit state: %s\n' "$path" >&2; exit 1; }
++done
++if systemctl list-unit-files --type=service --no-legend | grep -q '^vpsfortify'; then
++    printf 'Package installation unexpectedly installed a service unit\n' >&2
++    exit 1
++fi
++for account in vpsfortify vf-lynis-audit vf-lynis-scan vf-grype vf-aide vf-clamav vf-gitleaks vf-yara-x vf-osquery; do
++    if getent passwd "$account" >/dev/null; then
++        printf 'Package installation unexpectedly created account: %s\n' "$account" >&2
++        exit 1
++    fi
++done
++vpsfortify --version
++vpsfortify --help >/dev/null
++vpsfortify plan >/dev/null
++vpsfortify scanner health >/dev/null
++vpsfortify audit --module ssh,firewall --format json >/dev/null || status=$?
++[[ ${status:-0} -le 3 ]] || exit "$status"
++for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers; do
++    [[ ! -e $path ]] || { printf 'Read-only package command created toolkit state: %s\n' "$path" >&2; exit 1; }
++done
++run_id=20261203T000000Z-0123456789abcdef
++install -d -m 0700 "/var/lib/vpsfortify/runs/$run_id"
++printf '{"status":"pending"}\n' >"/var/lib/vpsfortify/runs/$run_id/manifest.json"
++chmod 0600 "/var/lib/vpsfortify/runs/$run_id/manifest.json"
++if DEBIAN_FRONTEND=noninteractive apt-get --reinstall install -y /var/tmp/vpsfortify.deb; then
++    printf 'Package lifecycle unexpectedly proceeded with a pending transaction\n' >&2
++    exit 1
++fi
++dpkg-query -s vpsfortify | grep -q '^Status: install ok installed$'
++rm "/var/lib/vpsfortify/runs/$run_id/manifest.json"
++rmdir "/var/lib/vpsfortify/runs/$run_id" /var/lib/vpsfortify/runs /var/lib/vpsfortify
++DEBIAN_FRONTEND=noninteractive apt-get purge -y vpsfortify
++[[ ! -e /usr/bin/vpsfortify && ! -e /usr/share/vpsfortify ]]
++printf 'PASS: Debian package install, read-only commands, pending-state refusal and purge in disposable VM\n'
++GUEST
++    exit 0
++fi
+ tar --exclude=__pycache__ -czf "$VM_DIR/source.tgz" bin core adapters modules profiles reporting tui scripts scanning security tests examples docs man completions Makefile VERSION
+ base64 -w0 "$VM_DIR/source.tgz" | "${SSH[@]}" 'base64 -d | sudo tar -xz -C /opt'
+ "${SSH[@]}" 'sudo mkdir -m 700 /root/vpsfortify-install-env && printf "open(\"/root/vpsfortify-install-env/executed\", \"w\").write(\"synthetic environment fixture\")\n" | sudo tee /root/vpsfortify-install-env/sitecustomize.py >/dev/null && sudo env PYTHONPATH=/root/vpsfortify-install-env bash /opt/scripts/install.sh && sudo test ! -e /root/vpsfortify-install-env/executed'

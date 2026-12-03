@@ -129,6 +129,8 @@ jobs:
           VM_MEMORY: '1024'
           VM_CPUS: '1'
         run: |
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
           BUILD_ARCH="$(dpkg --print-architecture)"
           VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" bash tests/integration/vm.sh
