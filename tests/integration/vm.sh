@@ -103,8 +103,12 @@ if [[ ${VM_PACKAGE_ONLY:-0} == 1 ]]; then
         exit 1
     }
     base64 -w0 "$VM_DEB_PATH" | "${SSH[@]}" 'base64 -d | sudo tee /var/tmp/vpsfortify.deb >/dev/null'
+    tar -czf "$VM_DIR/package-tests.tgz" tests/integration/security_boundary.py tests/integration/quota_fixture.py examples/security-policy.json
+    base64 -w0 "$VM_DIR/package-tests.tgz" | "${SSH[@]}" 'base64 -d | sudo tee /var/tmp/vpsfortify-package-tests.tgz >/dev/null'
     "${SSH[@]}" 'sudo bash -s' <<'GUEST'
 set -Eeuo pipefail
+sudo install -d /opt/tests/integration /opt/examples
+sudo tar -xzf /var/tmp/vpsfortify-package-tests.tgz -C /opt
 snapshot() {
     for path in /etc/ssh/sshd_config /etc/nftables.conf /etc/passwd /etc/group; do
         if [[ -f $path ]]; then sha256sum "$path"; else printf 'missing %s\n' "$path"; fi
@@ -138,10 +142,9 @@ vpsfortify audit --module ssh,firewall --format json >/dev/null || status=$?
 for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers; do
     [[ ! -e $path ]] || { printf 'Read-only package command created toolkit state: %s\n' "$path" >&2; exit 1; }
 done
-tar -czf "$VM_DIR/package-tests.tgz" tests/integration/security_boundary.py tests/integration/quota_fixture.py examples/security-policy.json
-base64 -w0 "$VM_DIR/package-tests.tgz" | "${SSH[@]}" 'base64 -d | sudo tee /var/tmp/vpsfortify-package-tests.tgz >/dev/null'
-"${SSH[@]}" 'sudo tar -xzf /var/tmp/vpsfortify-package-tests.tgz -C /opt'
-"${SSH[@]}" 'sudo touch /vpsfortify-disposable && sudo python3 -I -S /opt/tests/integration/quota_fixture.py && sudo python3 -I -S /opt/tests/integration/security_boundary.py'
+sudo touch /vpsfortify-disposable
+sudo python3 -I -S /opt/tests/integration/quota_fixture.py
+sudo python3 -I -S /opt/tests/integration/security_boundary.py
 run_id=20261203T000000Z-0123456789abcdef
 install -d -m 0700 "/var/lib/vpsfortify/runs/$run_id"
 printf '{"status":"pending"}\n' >"/var/lib/vpsfortify/runs/$run_id/manifest.json"

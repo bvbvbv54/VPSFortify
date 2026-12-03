@@ -6,7 +6,7 @@ Author: Mohamed Habib Elkateb <elkateb.mohamedhabib@gmail.com>
 Forwarded: not-needed
 
 diff --git a/tests/integration/vm.sh b/tests/integration/vm.sh
-index dd75ef0..535bac9 100755
+index dd75ef0..c546fc7 100755
 --- a/tests/integration/vm.sh
 +++ b/tests/integration/vm.sh
 @@ -99,0 +100,66 @@ printf 'PASS: disposable Ubuntu VM booted and cloud-init completed\n'
