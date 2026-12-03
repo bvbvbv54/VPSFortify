@@ -38,7 +38,7 @@ for p in [root, *root.rglob('*')]:
 assert not (root / 'scripts/install.sh').exists()
 assert not (root / 'scripts/uninstall.sh').exists()
 doc_root = Path('/usr/share/doc/vpsfortify/docs')
-assert (doc_root / 'USAGE.md').is_file()
+assert any((doc_root / name).is_file() for name in ('USAGE.md', 'USAGE.md.gz'))
 assert (doc_root / 'ROLLBACK.md').is_file()
 assert Path('/usr/share/doc/vpsfortify/README.Debian').is_file()
 assert not any((doc_root / name).exists() for name in ('development', 'distribution', 'assurance', 'evidence', 'assets', 'VALIDATION.md'))
