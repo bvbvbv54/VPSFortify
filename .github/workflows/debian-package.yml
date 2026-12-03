@@ -7,7 +7,6 @@ on:
     paths:
       - 'debian/**'
       - 'docs/distribution/**'
-      - 'scripts/package_guard.py'
       - 'scripts/install.sh'
       - 'scripts/uninstall.sh'
       - 'core/**'
@@ -35,13 +34,12 @@ jobs:
       - name: Install Debian packaging and test tools
         run: |
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y build-essential debhelper dh-python devscripts dpkg-dev sbuild schroot lintian autopkgtest adequate reprotest diffoscope shellcheck shfmt debootstrap debian-archive-keyring debsums python3-apt python3-debian python3-distro-info eatmydata lsof
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y build-essential debhelper dh-python devscripts dpkg-dev sbuild schroot lintian autopkgtest reprotest diffoscope shellcheck shfmt debootstrap debian-archive-keyring python3-apt python3-debian python3-distro-info eatmydata lsof
       - name: Prepare a signed Debian unstable build chroot
         run: |
           sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg sid /srv/sid-amd64-sbuild https://deb.debian.org/debian
           sudo sbuild-adduser "$USER"
           sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-get update
-          sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-get install -y piuparts
       - name: Build Debian source and binary packages
         shell: bash
         run: |
@@ -52,34 +50,77 @@ jobs:
           UPSTREAM_TAG="v$(printf '%s' "$UPSTREAM_VERSION" | tr '~' '-')"
           git fetch --no-tags origin "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
           test "$(git rev-parse "${UPSTREAM_TAG}^{commit}")" = 53462c81c236d83e4058d1dd73b5fda0bd5823243957b68d33cddc6ad5c7bed1
-          git archive --format=tar --prefix="vpsfortify-${UPSTREAM_VERSION}/" "${UPSTREAM_TAG}^{commit}" | xz -T1 -6 > "../vpsfortify_${UPSTREAM_VERSION}.orig.tar.xz"
-          dpkg-buildpackage -S -us -uc 2>&1 | tee "$LOG_DIR/source-build.log"
-          SOURCE_DSC="../vpsfortify_${DEB_VERSION}.dsc"
-          sudo -u "$USER" sbuild --chroot=sid-amd64-sbuild --dist=sid --no-run-lintian -A "$SOURCE_DSC" 2>&1 | tee "$LOG_DIR/sbuild.log"
+          ORIG_TAR="$RUNNER_TEMP/vpsfortify_${UPSTREAM_VERSION}.orig.tar.xz"
+          SOURCE_ROOT="$RUNNER_TEMP/vpsfortify-${UPSTREAM_VERSION}"
+          BUILD_DIR="$RUNNER_TEMP/vpsfortify-sbuild"
+          mkdir -p "$SOURCE_ROOT" "$BUILD_DIR"
+          git archive --format=tar --prefix="vpsfortify-${UPSTREAM_VERSION}/" "${UPSTREAM_TAG}^{commit}" | xz -T1 -6 > "$ORIG_TAR"
+          tar -xJf "$ORIG_TAR" -C "$RUNNER_TEMP"
+          cp -a "$GITHUB_WORKSPACE/debian" "$SOURCE_ROOT/debian"
+          (cd "$SOURCE_ROOT" && dpkg-buildpackage -S -d -us -uc) 2>&1 | tee "$LOG_DIR/source-build.log"
+          SOURCE_DSC="$RUNNER_TEMP/vpsfortify_${DEB_VERSION}.dsc"
+          test -s "$SOURCE_DSC"
+          BUILD_ARCH="$(dpkg --print-architecture)"
+          sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=sid-amd64-sbuild --dist=sid --no-run-lintian "$SOURCE_DSC" 2>&1 | tee "$LOG_DIR/sbuild.log"
+          test -s "$BUILD_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
+          test -s "$BUILD_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.changes"
       - name: Check source package and package metadata
         shell: bash
         run: |
           LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
-          lintian --fail-on error ../vpsfortify_*_source.changes ../vpsfortify_*_all.changes 2>&1 | tee "$LOG_DIR/lintian.log"
-          SOURCE_DSC="../vpsfortify_$(dpkg-parsechangelog -SVersion).dsc"
-          reprotest --vary=build_path,build_environment "$SOURCE_DSC" -- sbuild --chroot=sid-amd64-sbuild --dist=sid --no-run-lintian 2>&1 | tee "$LOG_DIR/reprotest.log"
+          DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
+          SOURCE_DSC="$RUNNER_TEMP/vpsfortify_${DEB_VERSION}.dsc"
+          BINARY_DIR="$RUNNER_TEMP/vpsfortify-sbuild"
+          BUILD_ARCH="$(dpkg --print-architecture)"
+          lintian --fail-on error "$RUNNER_TEMP/vpsfortify_${DEB_VERSION}_source.changes" "$BINARY_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.changes" 2>&1 | tee "$LOG_DIR/lintian.log"
+          REPRO_DIR="$RUNNER_TEMP/vpsfortify-reprotest"
+          mkdir -p "$REPRO_DIR"
+          sudo -u "$USER" -H reprotest --vary=build_path,build_environment "$SOURCE_DSC" -- sbuild --build-dir="$REPRO_DIR" --chroot=sid-amd64-sbuild --dist=sid --no-run-lintian 2>&1 | tee "$LOG_DIR/reprotest.log"
       - name: Run the read-only autopkgtest in disposable SID schroot
         shell: bash
         run: |
           LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
-          SOURCE_DSC="../vpsfortify_$(dpkg-parsechangelog -SVersion).dsc"
+          SOURCE_DSC="$RUNNER_TEMP/vpsfortify_$(dpkg-parsechangelog -SVersion).dsc"
           sudo DEBIAN_FRONTEND=noninteractive autopkgtest --test-name=smoke "$SOURCE_DSC" -- schroot sid-amd64-sbuild 2>&1 | tee "$LOG_DIR/autopkgtest-smoke.log"
-      - name: Check package install and purge with piuparts
+      - name: Check package metadata and lifecycle in disposable Debian SID container
         shell: bash
         run: |
           LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
-          sudo env PYTHONPATH=/srv/sid-amd64-sbuild/usr/lib/python3/dist-packages DEBIAN_FRONTEND=noninteractive python3 /srv/sid-amd64-sbuild/usr/bin/piuparts --defaults debian --distribution sid --no-upgrade-test --warn-on-leftovers-after-purge ../vpsfortify_*_all.deb 2>&1 | tee "$LOG_DIR/piuparts.log"
+          DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
+          BUILD_ARCH="$(dpkg --print-architecture)"
+          DEB_FILE="vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
+          docker run --rm --privileged \
+            --mount "type=bind,source=$RUNNER_TEMP/vpsfortify-sbuild,target=/artifacts,readonly" \
+            --env DEB_FILE="$DEB_FILE" debian:sid bash -ec '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y piuparts adequate debsums
+              piuparts --defaults debian --distribution sid --no-upgrade-test --warn-on-leftovers-after-purge "/artifacts/$DEB_FILE"
+              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y "/artifacts/$DEB_FILE"
+              adequate vpsfortify
+              debsums --silent vpsfortify
+              vpsfortify --version
+              mkdir -p /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef
+              printf "{\"status\":\"pending\"}\n" > /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef/manifest.json
+              chmod 0644 /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef/manifest.json
+              if DEBIAN_FRONTEND=noninteractive apt-get --reinstall install -y "/artifacts/$DEB_FILE"; then
+                echo "package lifecycle unexpectedly proceeded with a pending transaction" >&2
+                exit 1
+              fi
+              dpkg-query -s vpsfortify | grep -q "^Status: install ok installed$"
+              rm /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef/manifest.json
+              rmdir /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef
+              rmdir /var/lib/vpsfortify/runs
+              rmdir /var/lib/vpsfortify
+              DEBIAN_FRONTEND=noninteractive apt-get purge -y vpsfortify
+              if dpkg-query -s vpsfortify >/dev/null 2>&1; then exit 1; fi
+            ' 2>&1 | tee "$LOG_DIR/piuparts-lifecycle.log"
       - name: Collect unsigned review artifacts
         if: always()
         run: |
           mkdir -p build/debian-review/logs
           if [ -d "$RUNNER_TEMP/vpsfortify-debian-logs" ]; then cp -n "$RUNNER_TEMP"/vpsfortify-debian-logs/*.log build/debian-review/logs/ 2>/dev/null || true; fi
-          find .. -maxdepth 1 -type f -name 'vpsfortify_*' -exec cp -n {} build/debian-review/ \; || true
+          find "$RUNNER_TEMP" -maxdepth 2 -type f -name 'vpsfortify_*' -exec cp -n {} build/debian-review/ \; || true
+          find "$RUNNER_TEMP/vpsfortify-sbuild" -maxdepth 1 -type f -name 'vpsfortify_*' -exec cp -n {} build/debian-review/ \; 2>/dev/null || true
       - name: Upload unsigned review artifacts for CI inspection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

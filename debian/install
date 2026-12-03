@@ -9,4 +9,4 @@ scanning usr/share/vpsfortify
 security usr/share/vpsfortify
 scripts/trusted.py usr/share/vpsfortify/scripts
 VERSION usr/share/vpsfortify
-scripts/package_guard.py usr/share/vpsfortify/scripts
+package_guard.py usr/share/vpsfortify/scripts

@@ -1,0 +1,145 @@
+Description: Support Debian-managed installation paths and operator documentation
+ The package installs immutable code under /usr/share/vpsfortify. Keep rollback,
+ monitoring and scanner behavior consistent with that layout and keep installed
+ guide links within the documentation shipped by the package.
+Author: Mohamed Habib Elkateb <elkateb.mohamedhabib@gmail.com>
+Forwarded: not-needed
+
+diff --git a/core/transaction.sh b/core/transaction.sh
+index 7db6255..e533315 100644
+--- a/core/transaction.sh
++++ b/core/transaction.sh
+@@ -27,7 +27,7 @@ write_config() {
+ }
+ schedule_rollback() {
+     [[ $INIT == systemd ]] || die 'Independent rollback requires a running systemd manager'
+-    [[ $ROOT == /usr/local/lib/vpsfortify ]] || die 'Install into the trusted system path before applying changes'
++    [[ $ROOT == /usr/local/lib/vpsfortify || $ROOT == /usr/share/vpsfortify ]] || die 'Install into the trusted system path before applying changes'
+     "$PYTHON" -I -S "$ROOT/scripts/trusted.py" "$ROOT"
+     local unit=vpsfortify-rollback-$RUN_ID
+     state set "$RUN_ID" timer "$unit"
+diff --git a/docs/HARDENING.md b/docs/HARDENING.md
+index cc8a342..5d5495d 100644
+--- a/docs/HARDENING.md
++++ b/docs/HARDENING.md
+@@ -1,8 +1,8 @@
+ # Hardening and access safety
+ 
+ Begin with `vpsfortify audit`, then `vpsfortify plan`. Review each selected module and
+-configuration value before any root invocation. Evaluation support is limited to the
+-Ubuntu 24.04 configurations exercised in [VALIDATION.md](VALIDATION.md).
++configuration value before any root invocation. Review the supported systems in
++[COMPATIBILITY.md](COMPATIBILITY.md) and the known limitations in [LIMITATIONS.md](LIMITATIONS.md).
+ 
+ Native modules: ssh, users, firewall, fail2ban, updates, exposure, sandboxing, secrets,
+ tls, integrity, recovery, backups and monitoring. Assessment-only modules refuse mutation.
+diff --git a/docs/HOST-ASSESSMENT.md b/docs/HOST-ASSESSMENT.md
+index e366746..0c8cf74 100644
+--- a/docs/HOST-ASSESSMENT.md
++++ b/docs/HOST-ASSESSMENT.md
+@@ -39,4 +39,4 @@ Any failed check yields exit 2. Otherwise WARN, UNKNOWN, SKIP or UNSUPPORTED yie
+ exit 3. Only a completed set of passing checks yields exit 0. Control coverage is a
+ weighted summary of these checks, not a probability of safety. A clean assessment
+ cannot restore trust after suspected compromise. See [reporting](REPORTING.md),
+-[recovery](ROLLBACK.md) and [the feature inventory](development/FEATURE-REVIEW.md).
++[recovery](ROLLBACK.md) and [known limitations](LIMITATIONS.md).
+diff --git a/docs/INSTALLATION-SECURITY.md b/docs/INSTALLATION-SECURITY.md
+index 8688751..6e8949a 100644
+--- a/docs/INSTALLATION-SECURITY.md
++++ b/docs/INSTALLATION-SECURITY.md
+@@ -1,5 +1,5 @@
+-# Earlier engineering record
++# Installation security
+ 
+-See [installation security](assurance/INSTALLATION-SECURITY.md).
+-Current release behavior and evidence are in [VALIDATION.md](VALIDATION.md) and
+-[LIMITATIONS.md](LIMITATIONS.md).
++Installation does not create service identities, authorize scanner jobs or change host
++configuration. Review [the privilege model](PRIVILEGE-MODEL.md) and
++[known limitations](LIMITATIONS.md) before opting into administrative operations.
+diff --git a/docs/SCANNER-ISOLATION.md b/docs/SCANNER-ISOLATION.md
+index 8822212..40ead96 100644
+--- a/docs/SCANNER-ISOLATION.md
++++ b/docs/SCANNER-ISOLATION.md
+@@ -1,9 +1,7 @@
+ # Scanner execution policies
+ 
+-> Historical engineering record from the pre-release integration. The final alpha adds
+-> mandatory disk-quota checks and bounded temporary mounts. Current behavior, evidence
+-> and production blockers are in [VALIDATION.md](VALIDATION.md),
+-> [STORAGE.md](STORAGE.md) and [LIMITATIONS.md](LIMITATIONS.md).
++> Scanner execution is experimental. Review [storage requirements](STORAGE.md) and
++> [known limitations](LIMITATIONS.md) before enabling a job.
+ 
+ Every job uses a distinct root-approved ID. Ordinary scanner identities are separate
+ from the `vpsfortify` coordinator and from one another. Passwords are locked, shells are
+diff --git a/docs/SCANNERS.md b/docs/SCANNERS.md
+index 07da886..7b29d30 100644
+--- a/docs/SCANNERS.md
++++ b/docs/SCANNERS.md
+@@ -27,7 +27,7 @@ sudo vpsfortify security run APPROVED_JOB_ID
+ sudo vpsfortify security report APPROVED_JOB_ID
+ ```
+ 
+-Use [INSTALLATION-SECURITY.md](assurance/INSTALLATION-SECURITY.md) and
++Use [INSTALLATION-SECURITY.md](INSTALLATION-SECURITY.md) and
+ [SCANNER-ISOLATION.md](SCANNER-ISOLATION.md) for policy fields and execution boundaries.
+ The sample policy authorizes only public metadata. Root external legacy scan profiles
+ are refused. The legacy full/post-breach/private-view orchestration and rule/baseline
+@@ -62,8 +62,8 @@ incidental upgrades/removals. Existing shared packages are retained on scanner r
+ 
+ The compatibility ranges, architectures, download asset names, resource floors, and licenses are
+ machine-readable in `scanning/registry.json`. The CI suite tests normalization and redaction without
+-network access. Supported real-engine installation and execution must be measured in the disposable
+-Ubuntu VM documented in [TESTING.md](assurance/TESTING.md); presence in the registry is not a support claim.
++network access. Consult [known limitations](LIMITATIONS.md) before treating registry presence as
++a support claim; installation and execution still depend on the installed engine and host policy.
+ 
+ ## Findings and reports
+ 
+diff --git a/modules/monitoring/module.sh b/modules/monitoring/module.sh
+index 3b86103..5765acd 100644
+--- a/modules/monitoring/module.sh
++++ b/modules/monitoring/module.sh
+@@ -11,12 +11,12 @@ monitoring_audit() {
+ monitoring_plan() { printf 'Monitoring: root-owned read-only audit timer and local baseline; no remediation.\n'; }
+ monitoring_backup() { :; }
+ monitoring_apply() {
+-    cat >"$WORK/monitor.service" <<'EOF'
++    cat >"$WORK/monitor.service" <<EOF
+ [Unit]
+ Description=VPSFortify read-only scheduled audit
+ [Service]
+ Type=oneshot
+-ExecStart=/usr/local/lib/vpsfortify/bin/vpsfortify audit --format json
++ExecStart=$ROOT/bin/vpsfortify audit --format json
+ User=root
+ UMask=0077
+ NoNewPrivileges=true
+diff --git a/scanning/manage.py b/scanning/manage.py
+index 9bbbbd9..227d383 100644
+--- a/scanning/manage.py
++++ b/scanning/manage.py
+@@ -171,6 +171,8 @@ def release_plan(name, version):
+ 
+ 
+ def install(name, version, approve, network):
++    if Path(__file__).resolve().parents[1] == Path('/usr/share/vpsfortify'):
++        raise ValueError('Distribution-managed installation: install optional scanners using APT; upstream executable downloads are disabled')
+     if name == 'native':
+         raise ValueError('native engine is installed with VPSFortify')
+     present = detect(name)
+diff --git a/security/policy.py b/security/policy.py
+index dc88046..507bff8 100644
+--- a/security/policy.py
++++ b/security/policy.py
+@@ -5,7 +5,8 @@ from pathlib import Path
+ import re
+ import stat
+ 
+-ROOT = Path('/usr/local/lib/vpsfortify')
++_PACKAGED_ROOT = Path('/usr/share/vpsfortify')
++ROOT = _PACKAGED_ROOT if Path(__file__).resolve().parent.parent == _PACKAGED_ROOT else Path('/usr/local/lib/vpsfortify')
+ POLICY = Path('/etc/vpsfortify/autonomous.json')
+ STATE = Path('/var/lib/vpsfortify-workers')
+ SANDBOXES = Path('/var/lib/vpsfortify-sandboxes')
