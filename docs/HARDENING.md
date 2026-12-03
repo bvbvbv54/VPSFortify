@@ -1,0 +1,39 @@
+# Hardening and access safety
+
+Begin with `vpsfortify audit`, then `vpsfortify plan`. Review each selected module and
+configuration value before any root invocation. Evaluation support is limited to the
+Ubuntu 24.04 configurations exercised in [VALIDATION.md](VALIDATION.md).
+
+Native modules: ssh, users, firewall, fail2ban, updates, exposure, sandboxing, secrets,
+tls, integrity, recovery, backups and monitoring. Assessment-only modules refuse mutation.
+Recommended/custom/strict profiles select reviewed controls; strict is not a universal safe default.
+
+SSH changes preserve the current administrative port and require conventional ssh.service.
+Socket activation and unsupported port migration are refused. A managed Include, syntax
+validation, existing authentication/access checks, backup and independent rollback protect
+configuration writes. They cannot prove that a provider's external routing is correct.
+
+Standalone nftables changes require explicit review of application ports and existing rules.
+Unknown/custom firewall, container/VPN/router interactions can cause refusal. UFW/firewalld
+inspection does not imply complete mutation adapters. Cloud firewalls remain outside this tool.
+
+After reviewing a copy of `examples/config.conf`, the modifying command is:
+
+```sh
+sudo vpsfortify harden --config /root/reviewed.conf --module ssh --approve
+```
+
+The tool prints a transaction ID and the actual confirmation instructions. Open a **new**
+administrative SSH connection and run those instructions before the deadline. Reusing the
+original connection is refused. Missing confirmation triggers independent rollback. Do not
+reboot while confirmation or rollback is pending. Keep an independent provider console.
+
+Fail2ban requires the existing package, an appropriate SSH backend and verification of
+runtime/log ingestion. Update scheduling configures distribution mechanisms, not a scanner
+remediation engine. APT dependency installation/upgrades are explicitly approved and cannot
+be reversed by restoring configuration. Service sandbox changes require a reviewed named
+service and health endpoint; failed health restores the saved drop-in and original health.
+
+Autonomous Protection remediation is not implemented and is refused. Scanner output never
+selects arbitrary commands or triggers native hardening. Administrator-approved native
+transactions are the supported remediation workflow in this alpha.

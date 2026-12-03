@@ -1,0 +1,11 @@
+.git
+codex
+dist
+**/__pycache__
+.test-output
+
+.git
+codex
+dist
+__pycache__
+*.pyc

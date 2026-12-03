@@ -1,0 +1,37 @@
+name: Validate
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact event commit (SHA-256 repository)
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$REPOSITORY_URL"
+          git fetch --no-tags origin "$SOURCE_SHA"
+          git checkout --detach FETCH_HEAD
+      - run: docker build -t vpsfortify-test -f tests/integration/Dockerfile .
+      - run: docker run --rm --network none vpsfortify-test
+      - run: docker run --rm --network none --cap-add NET_ADMIN vpsfortify-test bash tests/integration/nft.sh
+      - run: python3 scripts/check_release.py
+      - name: Secret detection (pinned upstream release and digest)
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 -o /tmp/gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tgz' | sha256sum -c -
+          mkdir /tmp/gitleaks
+          tar -xzf /tmp/gitleaks.tgz -C /tmp/gitleaks gitleaks
+          /tmp/gitleaks/gitleaks git . --redact
+          /tmp/gitleaks/gitleaks dir . --redact
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-distribution
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14

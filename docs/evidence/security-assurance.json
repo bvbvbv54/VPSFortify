@@ -1,0 +1,185 @@
+{
+  "environment": "disposable Ubuntu 24.04 KVM; synthetic fixtures",
+  "allocated_vcpu": 1,
+  "allocated_ram_mb": 1024,
+  "real_vps_installation": false,
+  "jobs": {
+    "grype-scan": {
+      "uid": 995,
+      "version": "0.122.1",
+      "status": "completed-with-coverage-limitations",
+      "findings": 65,
+      "metrics": {
+        "duration_seconds": 74.145,
+        "cpu_seconds": 18.472,
+        "child_peak_rss_kib": 199124,
+        "disk_bytes": 0
+      },
+      "parser_identity": null,
+      "database": {
+        "status": "ready",
+        "version": "v6.1.10",
+        "built": "2026-12-02T06:27:14Z",
+        "integrity": "Grype valid=true with checksum/schema/age validation enabled"
+      },
+      "parser_identity_note": "Grype ran without capabilities; this measurement preceded the additional parser_identity report field."
+    },
+    "lynis-standard": {
+      "uid": 997,
+      "version": "3.1.7",
+      "status": "completed-with-coverage-limitations",
+      "findings": 29,
+      "metrics": {
+        "duration_seconds": 257.299,
+        "cpu_seconds": 29.284,
+        "child_peak_rss_kib": 19456,
+        "disk_bytes": 353773
+      },
+      "parser_identity": {
+        "uid": 997,
+        "effective_capabilities": 0
+      },
+      "database": null,
+      "coverage": {
+        "executed": 222,
+        "skipped": 234,
+        "missing_reference_test_ids": [
+          "AUTH-9216",
+          "AUTH-9229",
+          "AUTH-9230",
+          "AUTH-9252",
+          "AUTH-9286",
+          "AUTH-9288",
+          "BANN-7126",
+          "BANN-7130",
+          "BOOT-5108",
+          "BOOT-5109",
+          "BOOT-5116",
+          "BOOT-5122",
+          "BOOT-5140",
+          "CRYP-7930",
+          "CRYP-7931",
+          "FILE-6329",
+          "FILE-6332",
+          "FILE-6336",
+          "FILE-6368",
+          "FIRE-4508",
+          "FIRE-4512",
+          "FIRE-4513",
+          "FIRE-4540",
+          "FIRE-4586",
+          "KRNL-5730",
+          "NAME-4402",
+          "NAME-4404",
+          "NAME-4406",
+          "PKGS-7388",
+          "PKGS-7390",
+          "PKGS-7392",
+          "SSH-7408",
+          "TOOL-5104"
+        ],
+        "additional_test_ids": [
+          "NETW-2705"
+        ]
+      }
+    },
+    "lynis-comprehensive": {
+      "uid": 986,
+      "version": "3.1.7",
+      "status": "completed-with-coverage-limitations",
+      "findings": 35,
+      "metrics": {
+        "duration_seconds": 291.427,
+        "cpu_seconds": 40.416,
+        "child_peak_rss_kib": 70528,
+        "disk_bytes": 450558
+      },
+      "parser_identity": {
+        "uid": 986,
+        "effective_capabilities": 0
+      },
+      "database": null,
+      "coverage": {
+        "executed": 237,
+        "skipped": 219,
+        "missing_reference_test_ids": [
+          "AUTH-9216",
+          "AUTH-9229",
+          "AUTH-9252",
+          "AUTH-9288",
+          "BOOT-5108",
+          "BOOT-5109",
+          "BOOT-5116",
+          "BOOT-5140",
+          "CRYP-7930",
+          "CRYP-7931",
+          "FILE-6368",
+          "FIRE-4508",
+          "FIRE-4512",
+          "FIRE-4513",
+          "FIRE-4540",
+          "FIRE-4586",
+          "PKGS-7390",
+          "PKGS-7392"
+        ],
+        "additional_test_ids": [
+          "NETW-2705"
+        ]
+      }
+    }
+  },
+  "lynis_reference": {
+    "executed": 254,
+    "skipped": 202
+  },
+  "idle": {
+    "tasks": 0,
+    "sampled_seconds": 2,
+    "cpu_usage_ns_delta": 0,
+    "cgroup_memory_current_bytes": 128540672,
+    "limitation": "Cgroup memory includes charged file cache; not daemon RSS. No permanent VPSFortify process exists."
+  },
+  "validation_date_local": "2026-12-03",
+  "real_vps_observational_tests": {
+    "tests": 33,
+    "passed": 33,
+    "persistent_deployment": false,
+    "selected_security_hashes_unchanged": true,
+    "selected_system_service_runtime_unchanged": true,
+    "application_inspection": false
+  },
+  "native_vm_regressions": [
+    "fresh SSH confirmation",
+    "idempotent SSH apply",
+    "independent timed rollback",
+    "firewall access verification",
+    "Fail2ban reserved-address fixture",
+    "automatic update scheduling configuration",
+    "synthetic application sandbox health rollback",
+    "reboot persistence"
+  ],
+  "ubuntu_make_check": {
+    "tests": 59,
+    "passed": 59,
+    "exit_code": 0
+  },
+  "boundary_validation": {
+    "dedicated_identities": 10,
+    "protected_observation_fixture": true,
+    "effective_tasks_limit": true,
+    "effective_oom_limit": true,
+    "cancellation_seconds": 0.016,
+    "stale_report_rejected": true,
+    "clean_viewer_environment": true,
+    "final_fresh_guest_cancellation_seconds": 0.018,
+    "retained_workspace_and_cache_quarantine": true,
+    "explicit_code_uninstall_and_fresh_ssh": true,
+    "installer_ignores_python_import_environment": true
+  },
+  "autonomy": {
+    "disconnected_execution_verified": true,
+    "reboot_persistence_verified": true,
+    "calendar_waited_full_period": false,
+    "method": "fixed transient test timer plus generated-calendar persistence checks"
+  }
+}
