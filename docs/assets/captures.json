@@ -1,35 +1,78 @@
 {
-  "platform": "disposable Ubuntu 24.04 x86-64 VM; synthetic environment",
+  "platform": "Disposable Ubuntu 24.04 x86-64 KVM; synthetic host",
+  "captured_at": "2026-12-03T15:54:52.824585+00:00",
+  "terminal": {
+    "columns": 100,
+    "rows": 32,
+    "term": "dumb",
+    "echo": false
+  },
+  "runtime_source_sha256": "0da46756ac23cd98d6a3da3661100cb8803b753d1741fc981b0c72c256b9a3c9",
+  "redactions": "none; synthetic guest metadata only",
   "captures": {
     "menu": {
-      "command": "env TERM=dumb vpsfortify",
+      "command": "vpsfortify",
+      "input": [
+        "0\n"
+      ],
       "exit_code": 0,
-      "output": "0\nVPSFORTIFY \u2014 Linux Server Hardening & Security Toolkit\n0) [00] Exit\n1) [01] Recommended Automatic Hardening\n2) [02] Custom Hardening\n3) [03] Post-Breach Recovery Assessment\n4) [04] Read-Only Security Audit\n5) [05] System Updates & Maintenance\n6) [06] Application Service Hardening\n7) [07] Backup & Rollback Management\n8) [08] Security Monitoring\n9) [09] Generate Security Report\n10) [10] System Security Information\n11) [11] Integrated Security Scanning\n"
+      "output": "VPSFortify 0.1.0-alpha.1\nLinux host auditing, hardening and recovery\n\nExperimental alpha \u2014 select a workflow\n\n> 0  Exit\n  1  Host assessment\n  2  Hardening profiles\n  3  Configuration preview\n  4  Security scanners\n  5  Scheduled assessments\n  6  Findings and reports\n  7  Backup and recovery\n  8  Configuration and diagnostics\n\nNumber or arrows + Enter\nq to return: \n",
+      "viewport_start": 0
     },
     "audit": {
       "command": "vpsfortify audit --module ssh,firewall --no-color",
+      "input": [],
       "exit_code": 3,
-      "output": "[RUNNING] Auditing ssh\n[UNKNOWN] SSH-000: Cannot read effective SSH policy \u2014 sshd -T\n[RUNNING] Auditing firewall\n[UNKNOWN] FW-POLICY: Host firewall effective policy \u2014 ufw status / firewall-cmd / nft list ruleset\n[UNKNOWN] FW-CLOUD: Provider firewall \u2014 No provider integration configured\nVPSFortify \u2014 verified control coverage: 0/100\n\nUnknown, skipped and warning controls earn no points. Unsupported controls are excluded from the denominator. This report does not establish system trust or prove freedom from compromise. Critical failures always require review.\n\n[UNKNOWN] SSH-000 (critical): Cannot read effective SSH policy\n  Expected: sshd -T succeeds; observed: unavailable\n  Verification: sshd -T\n  Remediation: Run with sufficient read privileges; validate configuration\n  Limitations: Match contexts may require explicit connection data\n\n[UNKNOWN] FW-POLICY (critical): Host firewall effective policy\n  Expected: Reviewed IPv4/IPv6 ingress and forwarding policy; observed: none: Cannot inspect an active firewall\n  Verification: ufw status / firewall-cmd / nft list ruleset\n  Remediation: Review complete rule ordering and required traffic\n  Limitations: Local rules do not prove external reachability; cloud firewall unknown\n\n[UNKNOWN] FW-CLOUD (medium): Provider firewall\n  Expected: Independently inspected provider policy; observed: uninspected\n  Verification: No provider integration configured\n  Remediation: Review provider console and externally test approved service ports\n  Limitations: No internet reachability conclusion from local inspection\n\n[UNKNOWN] Audit incomplete; unavailable observations are not passes\n"
+      "output": "[RUNNING] Auditing ssh\n[RUNNING] Auditing firewall\nVPSFortify host assessment\n\nUNKNOWN 3\nControl coverage: 0/100\n\n[UNKNOWN] SSH-000  critical  Cannot read effective SSH policy\n  Observed: unavailable\n  Expected: sshd -T succeeds\n  Evidence: sshd -T\n  Action: Run with sufficient read privileges; validate configuration\n  Limits: Match contexts may require explicit connection data\n\n[UNKNOWN] FW-POLICY  critical  Host firewall effective policy\n  Observed: none: Cannot inspect an active firewall\n  Expected: Reviewed IPv4/IPv6 ingress and forwarding policy\n  Evidence: ufw status / firewall-cmd / nft list ruleset\n  Action: Review complete rule ordering and required traffic\n  Limits: Local rules do not prove external reachability; cloud firewall unknown\n\n[UNKNOWN] FW-CLOUD  medium  Provider firewall\n  Observed: uninspected\n  Expected: Independently inspected provider policy\n  Evidence: No provider integration configured\n  Action: Review provider console and externally test approved service ports\n  Limits: No internet reachability conclusion from local inspection\n\nWeighted control coverage is not a measure of system trust. Unknown and skipped checks earn no\npoints; unsupported checks are excluded. Review evidence and limitations.\n[UNKNOWN] Audit incomplete; unavailable observations are not passes\n",
+      "viewport_start": 0
+    },
+    "findings": {
+      "command": "vpsfortify audit --module backups --no-color",
+      "input": [],
+      "exit_code": 3,
+      "output": "[RUNNING] Auditing backups\nVPSFortify host assessment\n\nPASS 1  UNKNOWN 1\nControl coverage: 50/100\n\n[PASS] BAK-STATE  high  Toolkit backup directory protection\n  Observed: 700 root:root\n  Expected: 0700 root:root\n  Evidence: Directory metadata only; no state created during audit\n  Action: Create backups through an approved change; retain an off-host recovery copy\n  Limits: Permissions do not prove restoration works or that application data is backed up\n\n[UNKNOWN] BAK-RECOVERY  high  Off-host recovery readiness\n  Observed: Not inspected\n  Expected: Tested off-host backup and clean rebuild procedure\n  Evidence: No backup-provider integration\n  Action: Test a restore into an isolated environment\n  Limits: Toolkit configuration rollback is not a full system backup\n\nWeighted control coverage is not a measure of system trust. Unknown and skipped checks earn no\npoints; unsupported checks are excluded. Review evidence and limitations.\n[UNKNOWN] Audit incomplete; unavailable observations are not passes\n",
+      "viewport_start": 0
     },
     "plan": {
       "command": "vpsfortify plan --profile recommended",
+      "input": [],
       "exit_code": 0,
-      "output": "VPSFortify plan: profile=recommended OS=ubuntu 24.04 support=experimental init=systemd\nSSH: prepend managed policy, validate syntax and current Match context, reload conventional service; fresh connection required. Port migration and socket activation are guarded as unsupported.\nFirewall: dedicated dual-stack nftables table and boot service; refuses existing unmanaged rules, containers, routing or other managers. Requires explicit application-port review and fresh SSH confirmation.\nFail2ban: configure existing package with systemd SSH jail, detected port and nftables action; validate and restart only on change. Packages are not installed implicitly.\nUpdates: configure existing unattended-upgrades timers on APT only; no upgrade or repository refresh during harden. Explicit updates apply uses security resolver, may restart workloads, and cannot undo packages.\nBackups precede configuration writes. Rollback deadline: 180 seconds. No automatic reboots. Package operations are not fully reversible.\n"
+      "output": "VPSFortify plan: profile=recommended OS=ubuntu 24.04 support=experimental init=systemd\nSSH: prepend managed policy, validate syntax and current Match context, reload conventional service; fresh connection required. Port migration and socket activation are guarded as unsupported.\nFirewall: dedicated dual-stack nftables table and boot service; refuses existing unmanaged rules, containers, routing or other managers. Requires explicit application-port review and fresh SSH confirmation.\nFail2ban: configure existing package with systemd SSH jail, detected port and nftables action; validate and restart only on change. Packages are not installed implicitly.\nUpdates: configure existing unattended-upgrades timers on APT only; no upgrade or repository refresh during harden. Explicit updates apply uses security resolver, may restart workloads, and cannot undo packages.\nBackups precede configuration writes. Rollback deadline: 180 seconds. No automatic reboots. Package operations are not fully reversible.\n",
+      "viewport_start": 0
     },
     "scanners": {
-      "command": "vpsfortify scanner health",
+      "command": "vpsfortify scanner list --format terminal",
+      "input": [],
       "exit_code": 0,
-      "output": "[\n  {\n    \"engine\": \"native\",\n    \"status\": \"available\",\n    \"version\": \"0.1.0\",\n    \"binary\": \"/usr/local/lib/vpsfortify/bin/vpsfortify\",\n    \"managed\": false\n  },\n  {\n    \"engine\": \"lynis\",\n    \"status\": \"not-installed\",\n    \"version\": null,\n    \"managed\": false\n  },\n  {\n    \"engine\": \"grype\",\n    \"status\": \"not-installed\",\n    \"version\": null,\n    \"managed\": false\n  },\n  {\n    \"engine\": \"yara-x\",\n    \"status\": \"not-installed\",\n    \"version\": null,\n    \"managed\": false\n  },\n  {\n    \"engine\": \"aide\",\n    \"status\": \"not-installed\",\n    \"version\": null,\n    \"managed\": false\n  },\n  {\n    \"engine\": \"osquery\",\n    \"status\": \"not-installed\",\n    \"version\": null,\n    \"managed\": false\n  },\n  {\n    \"engine\": \"clamav\",\n    \"status\": \"not-installed\",\n    \"version\": null,\n    \"managed\": false\n  },\n  {\n    \"engine\": \"gitleaks\",\n    \"status\": \"not-installed\",\n    \"version\": null,\n    \"managed\": false\n  }\n]\n"
+      "output": "VPSFortify scanner registry\n\nnative    available  0.1.0-alpha.1\n  Effective host configuration assessment\n  native; minimum memory 64 MiB; data: none\nlynis     not-installed  version unknown\n  Host configuration audit\n  experimental; minimum memory 128 MiB; data: bundled-tests\ngrype     not-installed  version unknown\n  Local package and archive vulnerability inventory\n  experimental; minimum memory 384 MiB; data: grype-db\nyara-x    not-installed  version unknown\n  Selected files matched against reviewed local rules\n  experimental; minimum memory 192 MiB; data: reviewed-rules\naide      not-installed  version unknown\n  File integrity against a trusted baseline\n  experimental; minimum memory 128 MiB; data: trusted-baseline\nosquery   not-installed  version unknown\n  Fixed one-shot operating system observations\n  experimental; minimum memory 192 MiB; data: none\nclamav    not-installed  version unknown\n  Selected documents and archives\n  experimental; minimum memory 1536 MiB; data: clamav-signatures\ngitleaks  not-installed  version unknown\n  Selected repository secret indicators\n  experimental; minimum memory 192 MiB; data: bundled-rules\n\nInstalled does not mean enabled. Versions are release/installer metadata; policy, data freshness and\nlast run are not inspected here. Use --format json for the complete registry.\n",
+      "viewport_start": 0
+    },
+    "configuration": {
+      "command": "vpsfortify plan --profile audit --config examples/config.conf",
+      "input": [],
+      "exit_code": 0,
+      "output": "VPSFortify plan: profile=audit OS=ubuntu 24.04 support=experimental init=systemd\nSSH: prepend managed policy, validate syntax and current Match context, reload conventional service; fresh connection required. Port migration and socket activation are guarded as unsupported.\nusers: assessment only; no apply operation\nFirewall: dedicated dual-stack nftables table and boot service; refuses existing unmanaged rules, containers, routing or other managers. Requires explicit application-port review and fresh SSH confirmation.\nFail2ban: configure existing package with systemd SSH jail, detected port and nftables action; validate and restart only on change. Packages are not installed implicitly.\nUpdates: configure existing unattended-upgrades timers on APT only; no upgrade or repository refresh during harden. Explicit updates apply uses security resolver, may restart workloads, and cannot undo packages.\nexposure: assessment only; no apply operation\nsecrets: assessment only; no apply operation\nSandboxing: opt-in baseline drop-in for a named service; explicit disruption approval and HTTP health URL required. Failed health checks roll back.\ntls: assessment only; no apply operation\nintegrity: assessment only; no apply operation\nbackups: assessment only; no apply operation\nMonitoring: root-owned read-only audit timer and local baseline; no remediation.\nBackups precede configuration writes. Rollback deadline: 180 seconds. No automatic reboots. Package operations are not fully reversible.\n",
+      "viewport_start": 0
     },
     "report": {
-      "command": "vpsfortify report --module ssh --format markdown --no-color",
+      "command": "vpsfortify report --module ssh --format markdown",
+      "input": [],
       "exit_code": 3,
-      "output": "[RUNNING] Auditing ssh\nVPSFortify \u2014 verified control coverage: 0/100\n\nUnknown, skipped and warning controls earn no points. Unsupported controls are excluded from the denominator. This report does not establish system trust or prove freedom from compromise. Critical failures always require review.\n\n[UNKNOWN] SSH-000 (critical): Cannot read effective SSH policy\n  Expected: sshd -T succeeds; observed: unavailable\n  Verification: sshd -T\n  Remediation: Run with sufficient read privileges; validate configuration\n  Limitations: Match contexts may require explicit connection data\n\n[UNKNOWN] Audit incomplete; unavailable observations are not passes\n"
+      "output": "[RUNNING] Auditing ssh\n# VPSFortify host assessment\n\nUNKNOWN 1\n\nControl coverage: 0/100\n\nWeighted control coverage is not a measure of system trust. Unknown and skipped checks earn no points; unsupported checks are excluded. Review evidence and limitations.\n\n## SSH-000 \u2014 UNKNOWN\n\nCannot read effective SSH policy (critical)\n\n- **Category:** ssh\n- **Risk:** critical\n- **Expected:** sshd -T succeeds\n- **Observed:** unavailable\n- **Verification:** sshd -T\n- **Remediation:** Run with sufficient read privileges; validate configuration\n- **Limitations:** Match contexts may require explicit connection data\n\n[UNKNOWN] Audit incomplete; unavailable observations are not passes\n",
+      "viewport_start": 0
     },
     "rollback": {
-      "command": "sudo env TERM=dumb vpsfortify",
+      "command": "vpsfortify",
+      "input": [
+        "7\n",
+        "q\n",
+        "\n",
+        "0\n"
+      ],
       "exit_code": 0,
-      "output": "7\n\n0\n7\n\n0\nVPSFORTIFY \u2014 Linux Server Hardening & Security Toolkit\n0) [00] Exit\n1) [01] Recommended Automatic Hardening\n2) [02] Custom Hardening\n3) [03] Post-Breach Recovery Assessment\n4) [04] Read-Only Security Audit\n5) [05] System Updates & Maintenance\n6) [06] Application Service Hardening\n7) [07] Backup & Rollback Management\n8) [08] Security Monitoring\n9) [09] Generate Security Report\n10) [10] System Security Information\n11) [11] Integrated Security Scanning\nPress Enter to return to menu VPSFORTIFY \u2014 Linux Server Hardening & Security Toolkit\n0) [00] Exit\n1) [01] Recommended Automatic Hardening\n2) [02] Custom Hardening\n3) [03] Post-Breach Recovery Assessment\n4) [04] Read-Only Security Audit\n5) [05] System Updates & Maintenance\n6) [06] Application Service Hardening\n7) [07] Backup & Rollback Management\n8) [08] Security Monitoring\n9) [09] Generate Security Report\n10) [10] System Security Information\n11) [11] Integrated Security Scanning\n"
+      "output": "VPSFortify 0.1.0-alpha.1\nLinux host auditing, hardening and recovery\n\nExperimental alpha \u2014 select a workflow\n\n> 0  Exit\n  1  Host assessment\n  2  Hardening profiles\n  3  Configuration preview\n  4  Security scanners\n  5  Scheduled assessments\n  6  Findings and reports\n  7  Backup and recovery\n  8  Configuration and diagnostics\n\nNumber or arrows + Enter\nq to return: \nVPSFortify 0.1.0-alpha.1\nLinux host auditing, hardening and recovery\n\nBackup and recovery\n\n> 0  Back\n  1  List configuration transactions\n  2  Recovery assessment\n  3  Rebuild guidance\n  4  Restore a transaction (root)\n\nNumber or arrows + Enter\nq to return: Press Enter to return: VPSFortify 0.1.0-alpha.1\nLinux host auditing, hardening and recovery\n\nExperimental alpha \u2014 select a workflow\n\n> 0  Exit\n  1  Host assessment\n  2  Hardening profiles\n  3  Configuration preview\n  4  Security scanners\n  5  Scheduled assessments\n  6  Findings and reports\n  7  Backup and recovery\n  8  Configuration and diagnostics\n\nNumber or arrows + Enter\nq to return: \n",
+      "viewport_start": 17,
+      "viewport_lines": 14
     }
   }
 }

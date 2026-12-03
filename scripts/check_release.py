@@ -13,8 +13,9 @@ sys.path.insert(0, str(ROOT / 'security'))
 from policy import validate
 validate(json.loads((ROOT / 'examples/security-policy.json').read_text()))
 version = (ROOT / 'VERSION').read_text().strip()
-assert 'VPSFortify ' + version in (ROOT / 'bin/vpsfortify').read_text()
-for p in [ROOT / 'README.md', *(ROOT / 'docs').rglob('*.md')]:
+for relative in ('bin/vpsfortify', 'core/help.sh', 'tui/menu.sh', 'man/vpsfortify.1'):
+    assert 'VPSFortify ' + version in (ROOT / relative).read_text(encoding='utf-8'), relative
+for p in [*ROOT.glob('*.md'), *(ROOT / 'docs').rglob('*.md')]:
     for link in re.findall(r'\]\(([^)]+)\)', p.read_text(encoding='utf-8-sig')):
         link = link.split('#')[0]
         if not link or '://' in link or link.startswith('mailto:'):
@@ -36,4 +37,10 @@ for line in first.decode().splitlines():
                 assert m.isfile() and m.uid == m.gid == m.mtime == 0
                 assert not any(x in Path(m.name).parts for x in ('codex', '.git', '__pycache__'))
                 assert m.mode == (0o755 if m.name.endswith('.sh') or Path(m.name).name == 'vpsfortify' else 0o644)
-print('PASS: local documentation links, strict sample policy, versions, archive modes, checksums and reproducibility')
+captures = json.loads((ROOT / 'docs/assets/captures.json').read_text())
+assert captures['terminal']['columns'] == 100
+for name, record in captures['captures'].items():
+    assert record['exit_code'] in (0, 2, 3), name
+    assert '\x1b' not in record['output'] and 'Traceback' not in record['output'], name
+    assert (ROOT / 'docs/assets' / (name + '.png')).is_file(), name
+print('PASS: local documentation links, strict sample policy, versions, capture records, archive modes, checksums and reproducibility')

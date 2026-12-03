@@ -1,5 +1,5 @@
 SHELL := /bin/bash
-SH_FILES := $(shell find bin core adapters modules tui scripts tests -type f \( -name '*.sh' -o -name vpsfortify \))
+SH_FILES := $(shell find bin core adapters modules tui scripts tests completions -type f \( -name '*.sh' -o -name '*.bash' -o -name vpsfortify \))
 .PHONY: check test lint format container-test release
 check: lint test
 lint:

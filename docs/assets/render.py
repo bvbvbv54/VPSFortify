@@ -14,23 +14,23 @@ args = parser.parse_args()
 source = Path(__file__).resolve().parent
 records = json.loads((source / 'captures.json').read_text())['captures']
 args.output.mkdir(parents=True, exist_ok=True)
-font, small = (ImageFont.truetype(args.font, size) for size in (18, 14))
+font = ImageFont.truetype(args.font, 18)
+cell = font.getlength('M')
 for name, record in records.items():
     if not re.fullmatch(r'[a-z]+', name):
         raise ValueError('invalid capture name')
-    clean = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', record['output']).replace('\r', '')
+    clean = record['output'].replace('\r\n', '\n')
+    if '\x1b' in clean:
+        raise ValueError('capture must use plain terminal output')
+    original = clean.splitlines()
+    start = record.get('viewport_start', 0)
+    end = start + record.get('viewport_lines', len(original))
     lines = []
-    for line in clean.splitlines():
+    for line in original[start:end]:
         lines.extend(textwrap.wrap(line, 100, replace_whitespace=False, drop_whitespace=False) or [''])
-    truncated = len(lines) > 32
-    lines = lines[:32]
-    width, height = 1280, 104 + len(lines) * 25
-    canvas = Image.new('RGB', (width, height), '#0e1825')
+    width, height = int(cell * 100) + 48, 48 + len(lines) * 25
+    canvas = Image.new('RGB', (width, height), '#101820')
     draw = ImageDraw.Draw(canvas)
-    draw.rounded_rectangle((0, 0, width - 1, height - 1), radius=14, outline='#2d4357', width=2)
-    draw.text((25, 18), 'VPSFortify | Ubuntu 24.04 disposable guest | ' + name, fill='#67d5b5', font=small)
     for n, line in enumerate(lines):
-        draw.text((25, 56 + n * 25), line, fill='#e1e8ee', font=font)
-    footer = 'Actual PTY capture' + (' | first 32 lines; full output in captures.json' if truncated else '')
-    draw.text((25, height - 30), footer, fill='#8ba1b7', font=small)
+        draw.text((24, 24 + n * 25), line, fill='#dce3e9', font=font)
     canvas.save(args.output / (name + '.png'), optimize=True)

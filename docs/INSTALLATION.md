@@ -30,7 +30,7 @@ integrity, not an independently verified publisher signature. Do not bypass a mi
 ## Optional autonomous jobs
 
 Accounts and service policy are separate installation operations. Review
-[INSTALLATION-SECURITY.md](INSTALLATION-SECURITY.md), [STORAGE.md](STORAGE.md), trusted scanner
+[INSTALLATION-SECURITY.md](assurance/INSTALLATION-SECURITY.md), [STORAGE.md](STORAGE.md), trusted scanner
 executables and application exclusions first. Quotas are mandatory; the sample policy will
 refuse activation until storage is prepared. No blanket sudo/polkit grants are installed.
 

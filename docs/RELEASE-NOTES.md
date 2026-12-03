@@ -4,6 +4,11 @@ An experimental engineering alpha for evaluation on disposable Ubuntu 24.04 syst
 This is not a production-ready release. Installation does not create accounts or jobs.
 
 - Integrates native transactional hardening and restricted scanner execution.
+- Adds workflow-oriented terminal navigation, contextual help, man page and Bash completion.
+- Makes scanner inventory metadata-only and labels unknown job readiness.
+- Improves finding summaries and escaped terminal/Markdown/HTML reports.
+- Requires approval for monitor baseline/disable; skipped native checks return incomplete.
+- Includes an indexed user manual and reproducible terminal capture sources.
 - Preserves independent SSH confirmation, timed rollback and protected backups.
 - Requires kernel-enforced UID byte/inode quotas before autonomous jobs can activate.
 - Makes identical installation a verified no-op; changed installations require review.

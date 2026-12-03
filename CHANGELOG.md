@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased alpha improvements
+
+- Organize terminal workflows around assessment, preview, hardening, scanners, schedules,
+  reporting and recovery. Run menu operations in separate CLI processes.
+- Add contextual help, offline manual and static Bash completion; reject unused arguments.
+- Add compact result counts, terminal wrapping and safer Markdown/HTML/control rendering.
+- Make dependency inventory metadata-only; add readable output and explicit unknown readiness.
+- Require explicit approval for monitoring baseline creation and timer disable.
+- Count skipped native checks as incomplete (exit 3). Preserve JSON fields; add summary counts.
+- Replace terminal presentation and shorten README; organize user and historical assurance docs.
+
+
 ## 0.1.0-alpha.1
 
 - Integrated dedicated identities, fixed autonomous policy jobs and unprivileged parsers.
