@@ -290,6 +290,9 @@ else:
     stale = json.loads(ctl('report', 'synthetic-scan').stdout)
     assert stale['status'] in ('stale-report', 'in-progress-or-failed-service')
     print('PASS: bounded memory fixture hit the effective cgroup OOM boundary; SSH runtime unchanged and older success rejected')
+    # Deliberate failures above can hit systemd's start burst guard in a fast guest.
+    # Reset only this synthetic unit's failure accounting before testing cancellation.
+    run(['/usr/bin/systemctl', 'reset-failed', 'vpsfortify-job-synthetic-scan.service'])
     (selected / 'mode').write_text('sleep')
     ready = STATE / 'vf-yara-x/cancel-ready'
     ready.unlink(missing_ok=True)
