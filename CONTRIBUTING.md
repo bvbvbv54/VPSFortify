@@ -11,3 +11,9 @@ Test systemd, SSH connectivity, firewall traversal and reboot behavior in dispos
 versions and limitations. Do not mark a distribution supported from container tests alone. Discuss
 disruptive behavior and document required approvals. Never use a live production workload for destructive
 or lockout-prone tests.
+
+Use `make check` on Linux and `python3 scripts/check_release.py` for documentation,
+policy, archive-mode and reproducibility checks. Run both disposable VM suites before
+changing privileged behavior. The repository uses SHA-256 Git objects; preserve upstream
+history and use a compatible Git client. The maintainer workflow is in docs/MAINTAINING.md.
+Please follow CODE_OF_CONDUCT.md. Public issues must use synthetic reproductions.

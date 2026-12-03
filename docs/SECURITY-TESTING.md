@@ -1,5 +1,10 @@
 # Security testing evidence
 
+> Historical engineering record from the pre-release integration. The final alpha adds
+> mandatory disk-quota checks and bounded temporary mounts. Current behavior, evidence
+> and production blockers are in [VALIDATION.md](VALIDATION.md),
+> [STORAGE.md](STORAGE.md) and [LIMITATIONS.md](LIMITATIONS.md).
+
 Validation date: 2026-12-03, Africa/Casablanca. This records actual results, not a
 production certification. Sanitized scanner measurements are in
 [evidence/security-assurance.json](evidence/security-assurance.json).

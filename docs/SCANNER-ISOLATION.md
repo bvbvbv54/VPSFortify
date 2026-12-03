@@ -1,5 +1,10 @@
 # Scanner execution policies
 
+> Historical engineering record from the pre-release integration. The final alpha adds
+> mandatory disk-quota checks and bounded temporary mounts. Current behavior, evidence
+> and production blockers are in [VALIDATION.md](VALIDATION.md),
+> [STORAGE.md](STORAGE.md) and [LIMITATIONS.md](LIMITATIONS.md).
+
 Every job uses a distinct root-approved ID. Ordinary scanner identities are separate
 from the `vpsfortify` coordinator and from one another. Passwords are locked, shells are
 `/usr/sbin/nologin`, homes are `/nonexistent`, and supplementary/admin groups and sudo

@@ -1,5 +1,10 @@
 # Security architecture
 
+> Historical engineering record from the pre-release integration. The final alpha adds
+> mandatory disk-quota checks and bounded temporary mounts. Current behavior, evidence
+> and production blockers are in [VALIDATION.md](VALIDATION.md),
+> [STORAGE.md](STORAGE.md) and [LIMITATIONS.md](LIMITATIONS.md).
+
 This integrated development build is **not production-ready**. See SECURITY-TESTING.md
 for measured evidence and RESIDUAL-RISKS.md for gates that remain open.
 

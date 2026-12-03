@@ -1,5 +1,10 @@
 # Residual risks and release blockers
 
+> Historical engineering record from the pre-release integration. The final alpha adds
+> mandatory disk-quota checks and bounded temporary mounts. Current behavior, evidence
+> and production blockers are in [VALIDATION.md](VALIDATION.md),
+> [STORAGE.md](STORAGE.md) and [LIMITATIONS.md](LIMITATIONS.md).
+
 - No claim covers an unrestricted root attacker, compromised kernel/systemd/runtime,
   or hostile administrator. Elevated scanners retain protected-file read capability during collection despite
   filesystem/capability restrictions.

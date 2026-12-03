@@ -1,5 +1,10 @@
 # Explicit installation and removal
 
+> Historical engineering record from the pre-release integration. The final alpha adds
+> mandatory disk-quota checks and bounded temporary mounts. Current behavior, evidence
+> and production blockers are in [VALIDATION.md](VALIDATION.md),
+> [STORAGE.md](STORAGE.md) and [LIMITATIONS.md](LIMITATIONS.md).
+
 Review the source/release and run the existing installer as an authorized administrator.
 The installer copies root-owned application code into `/usr/local/lib/vpsfortify`; it
 does not silently create users or install autonomous services. Account creation is a

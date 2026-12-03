@@ -1,109 +1,199 @@
 # VPSFortify
 
-VPSFortify is an open-source Linux VPS security assessment and hardening toolkit. It audits effective host settings, reports observed findings and limitations, and provides guarded, reversible workflows for selected security controls.
+<p align="center"><img src="docs/assets/vpsfortify.svg" width="112" alt="VPSFortify shield and recovery arrow"></p>
 
-**Status: development release `0.1.0-dev`.** This project is not a production-ready security product. No Linux distribution is currently declared fully supported. Review the [implementation status](docs/STATUS.md), [testing requirements](docs/TESTING.md), and [security policy](SECURITY.md) before use.
+**Security-first Linux VPS hardening and host assessment.**
+Transactional changes, independent SSH confirmation, timed rollback, and restricted scanner execution.
 
-## Features
+[![Validate](https://github.com/bvbvbv54/VPSFortify/actions/workflows/validate.yml/badge.svg)](https://github.com/bvbvbv54/VPSFortify/actions/workflows/validate.yml)
+[![Release](https://img.shields.io/github/v/release/bvbvbv54/VPSFortify?include_prereleases)](https://github.com/bvbvbv54/VPSFortify/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Evaluation: Ubuntu 24.04](https://img.shields.io/badge/evaluation-Ubuntu%2024.04-orange.svg)](docs/COMPATIBILITY.md)
 
-- Read-only audits for SSH, users, firewall, Fail2ban, updates, exposure, TLS, secrets metadata, backups, integrity, monitoring, and recovery planning.
-- Guarded SSH and standalone nftables hardening with backups, a bounded automatic rollback, and confirmation through a fresh administrative SSH connection.
-- Terminal, JSON, Markdown, and HTML reports that keep unknown and unsupported checks visible.
-- Optional security scanners with separate install, database update, rule import, and scan commands. Scans do not install tools, update databases, remediate findings, quarantine files, or upload reports.
+**v0.1.0-alpha.1 is an experimental evaluation release.** Use a disposable Ubuntu 24.04 VM first.
+It is not production-ready. Autonomous remediation is disabled; several scanner policies remain experimental.
+[Read the limitations](docs/LIMITATIONS.md) before installation.
 
-Scanner execution now uses dedicated identities and administrator-approved autonomous jobs. See [security architecture](docs/SECURITY-ARCHITECTURE.md), [installation](docs/INSTALLATION-SECURITY.md), and the [acceptance report](docs/SECURITY-ASSURANCE.md). Grype and both restricted Lynis modes have measured Ubuntu VM results; remaining release gates are explicit.
+## Why VPSFortify?
 
-## Requirements
+A server hardening change needs a recovery path. VPSFortify puts configuration backups,
+health checks and independent access verification into the same transaction. An SSH or
+firewall transaction stays uncommitted until a fresh administrative connection confirms it;
+an independent timer restores the previous configuration when confirmation is missing.
 
-- Linux, Bash 4.4 or newer, Python 3, and standard Linux utilities.
-- systemd is required for automatic rollback and isolated execution of external scanners.
-- External scanner installation currently supports APT packages and reviewed upstream release assets. Host package and service behavior varies by distribution.
+For administrators managing small Linux servers, it brings host assessment and specialized
+scanner results into a documented workflow. Scanner code runs in restricted operating-system
+identities. A finding is evidence to review; it cannot authorize a privileged configuration change.
 
-VPSFortify recognizes several Debian and RHEL-family systems, but detection does not mean that a distribution or feature has passed the required compatibility tests.
+## Start with an audit
 
-## Install from source
-
-Download a reviewed source archive and verify its SHA-256 checksum through a trusted channel. A checksum does not authenticate who published an archive; signed releases are not yet available.
+On a clean Ubuntu 24.04 system with systemd and administrative access:
 
 ```sh
-sha256sum -c SHA256SUMS
-tar -xzf vpsfortify-0.1.0-dev.tar.gz
-cd vpsfortify-0.1.0-dev
+sudo apt-get update
+sudo apt-get install --no-install-recommends git bash python3 openssh-client procps iproute2 ca-certificates
+git clone https://github.com/bvbvbv54/VPSFortify.git
+cd VPSFortify
+git checkout v0.1.0-alpha.1
 sudo bash scripts/install.sh
-vpsfortify --help
+vpsfortify --version
+vpsfortify audit --module ssh,firewall --no-color
+vpsfortify plan --profile recommended
+vpsfortify
 ```
 
-Review the source before installing it as root. The installer refuses to replace an existing installation. Do not update or remove installed code while a rollback timer is pending.
+The installer copies trusted code. It does not create worker accounts, change SSH/firewall
+configuration or enable autonomous jobs. An identical repeated installation is a verified no-op.
+Audit and plan do not change host security configuration. An audit can return 2 for findings
+or 3 for incomplete observations; those are meaningful results, not installation failures.
+Some protected observations require a separately authorized administrative invocation.
 
-## Common commands
+**Configuration changes require explicit approval.** Review application ports, existing
+firewall policy, the administrator identity and recovery access before hardening. Keep a
+provider console available. Follow the [hardening guide](docs/HARDENING.md); do not copy
+an approval command into an unattended production deployment.
 
-```sh
-# Read-only assessment; no persistent toolkit state by default
-vpsfortify audit
-vpsfortify audit --format json
-vpsfortify report --format html > report.html
+## Terminal showcase
 
-# Review a proposed change without applying it
-vpsfortify plan --profile recommended --config examples/config.conf
-vpsfortify harden --dry-run --config examples/config.conf
+The captures below come from actual sessions in a disposable Ubuntu guest. Their text is
+rendered with one terminal theme; no production output or invented findings are used.
+See [capture provenance](docs/assets/README.md).
 
-# Scanner inventory and a quick native audit
-vpsfortify scanner list
-vpsfortify scanner health
-sudo vpsfortify scanner scan --profile quick --format json
+| Terminal interface | Read-only assessment |
+|---|---|
+| ![VPSFortify terminal menu](docs/assets/menu.png) | ![Actual host assessment](docs/assets/audit.png) |
+
+| Plan preview | Scanner registry |
+|---|---|
+| ![Actual plan preview](docs/assets/plan.png) | ![Actual scanner registry](docs/assets/scanners.png) |
+
+## Capabilities and evidence
+
+| Capability | Behavior | Verification status |
+|---|---|---|
+| SSH protection | Managed configuration, syntax checks, fresh-connection confirmation | Ubuntu 24.04 disposable VM |
+| Transactions | Protected write-ahead backups, validation and controlled writes | Unit and VM regressions |
+| Timed rollback | Independent deadline restores unconfirmed changes | New SSH connection after rollback verified |
+| Firewall | Guarded standalone nftables policy, preserved administrative access | Disposable VM and reboot |
+| Fail2ban / updates | Existing package configuration and update scheduling | Synthetic ban and scheduling checks |
+| Application health | Reviewed systemd drop-in and rollback on failed health check | Synthetic compatible/incompatible workloads |
+| Privilege separation | Ten locked identities, fixed services, private state, no sudo grant | Effective denial/resource tests |
+| Storage containment | Required per-UID byte/inode quotas; bounded temporary mounts | Fail-closed preflight and kernel denial fixture |
+| Scanners | Specialized engines, normalized findings, private reports | Grype/Lynis evidence; other engines experimental |
+| Reporting | Terminal, JSON, Markdown and escaped HTML | Parser/redaction and report-format tests |
+
+Current commands, results and limits are recorded in [validation](docs/VALIDATION.md),
+[integration inventory](docs/INTEGRATION-INVENTORY.md) and [scanner policies](docs/SCANNER-ISOLATION.md).
+
+## Security architecture
+
+```mermaid
+flowchart TD
+    A[Administrator] -->|ordinary use| UI[CLI / TUI]
+    A -->|OS sudo authorization| H[Short-lived administrative helper]
+    H -->|guarded native operations| T[Root-owned transactions and backups]
+    H -->|approve fixed policy and timers| S[Root-owned systemd definitions]
+    S --> C[Unprivileged coordinator]
+    S --> W[Separate restricted scanner identities]
+    S --> O[Separate observation identity / read-only capability]
+    C --> R[Sanitized private reports]
+    W --> R
+    O -->|drop capability before parsing| R
+    R -->|review only| UI
 ```
 
-Audit configuration is strict `KEY=value` data. It is never evaluated as shell code. Read [examples/config.conf](examples/config.conf) and review all application ports before proposing firewall changes.
+The coordinator and workers cannot edit trusted code, policy or service definitions.
+Observation and modification are separate operations. Timers run approved jobs after
+administrators disconnect. Ordinary workers have no capabilities; comprehensive Lynis
+uses a separate non-root identity with a single read capability during collection.
+No scanner receives unrestricted sudo, a root shell or a generic privileged launcher.
 
-## Hardening safeguards
+Persistent writable scanner storage must have enforced ext4 user quotas. Unsupported
+isolation or missing quotas cause a refusal. See [storage requirements](docs/STORAGE.md).
 
-Hardening changes require explicit approval and run with backups and a bounded rollback. SSH and firewall changes preserve the current SSH port and refuse unsupported access topologies. The command prints a confirmation instruction that must be completed from a fresh, independent administrative SSH connection. Keep the original session open and ensure provider console access is available.
+## Transactions and recovery
 
-Existing UFW/firewalld policies, custom firewall tables, container or VPN networking, forwarding, socket-activated SSH, port migration, and external SSH key providers require manual review and are refused by automatic apply. Package upgrades and externally performed operations cannot be rolled back by VPSFortify.
-
-## Security scanner examples
-
-External scanners and parsers run under dedicated non-root identities. An administrator
-approves fixed root-owned policy jobs once; systemd timers then run them unattended.
-Elevated observation jobs use a separate audit identity and a read-only DAC capability,
-which is cleared before output parsing. No scanner identity receives sudo authority.
-
-```sh
-vpsfortify security validate examples/security-policy.json
-# Review and install a root-owned policy copy first; installation is explicit.
-sudo vpsfortify security apply /root/reviewed-vpsfortify.json --approve
-vpsfortify security show
-sudo vpsfortify security run public-metadata
-sudo vpsfortify security report public-metadata
-sudo vpsfortify security disable
+```mermaid
+flowchart LR
+    A[Audit / plan] --> B[Validate prerequisites]
+    B --> C[Administrator approval]
+    C --> D[Write-ahead backup]
+    D --> E[Arm independent rollback]
+    E --> F[Apply controlled changes]
+    F --> G[Verify configuration / health]
+    G --> H[Fresh SSH connection for access-sensitive changes]
+    H --> I[Confirm / commit]
+    F -->|failure| R[Restore backup / verify recovery]
+    G -->|failure| R
+    H -->|deadline or missing confirmation| R
 ```
 
-The sample policy runs only public metadata observations. Add individually reviewed
-scanner jobs, trusted executables/rules, scopes, limits and schedules as documented in
-[SCANNER-ISOLATION.md](docs/SCANNER-ISOLATION.md). Scanner installation remains a separate
-administrator operation. Legacy external `scanner scan --profile full` and similar
-root orchestration are refused during migration; no unrestricted-root fallback exists.
-Legacy rule/baseline/update command parity is incomplete and is a release blocker.
+Package installation cannot be undone by configuration rollback. Pending rollback timers
+are not boot-persistent: do not reboot an uncommitted transaction. A failed restoration is
+reported as failed recovery. Read [backup and rollback](docs/ROLLBACK.md) before applying changes.
 
-Grype updates require 8 GiB free headroom and disk-backed private scratch. File/output
-budgets do not provide a hard aggregate disk quota. AIDE baselines require independent
-administrator trust. ClamAV scanning exceeds this build's small-server aggregate budget
-and is refused. Protection remediation is not yet enabled.
+## Scanner ecosystem
 
-Scanner matches are indicators, not proof of compromise or exploitability. A clean scan does not prove that a host is free of malware. Reports may contain sensitive system paths and security metadata; keep them private.
+VPSFortify integrates established tools instead of duplicating their detection engines.
+Scanners are installed separately; their binaries are not bundled with this release.
 
-## Development
+| Upstream | Purpose | Identity / isolation | Modes and verification |
+|---|---|---|---|
+| [Lynis](https://github.com/CISOfy/lynis) | Host configuration audit | Dedicated identity; optional separate read-capability identity | Standard and comprehensive measured; comprehensive lost 18 root-reference IDs |
+| [Grype](https://github.com/anchore/grype) | Package vulnerability inventory | Non-root, read-only selected inventory, private validated DB | Actual controlled-inventory scan; quota-enabled final scan retest remains experimental |
+| [YARA-X](https://github.com/VirusTotal/yara-x) | Targeted file rules | Non-root, selected scopes, trusted rules | Policy and synthetic boundary fixture; real engine unverified |
+| [AIDE](https://github.com/aide/aide) | File integrity | Separate standard/protected identities, trusted baseline | Experimental; protected baseline lifecycle incomplete |
+| [osquery](https://github.com/osquery/osquery) | One-shot observations | Non-root, fixed SQL, no daemon or extensions | Experimental real-engine compatibility |
+| [ClamAV](https://github.com/Cisco-Talos/clamav) | Selected content scanning | Non-root, separate updater network policy | Scan refused under current small-server memory budget |
+| [Gitleaks](https://github.com/gitleaks/gitleaks) | Selected repository secrets | Non-root, redacted findings, no credential validation | Engine policy experimental; release sanitization uses Gitleaks separately |
 
-Run checks on Linux:
+Installation requires administrator approval and explicit network authorization. Executable
+updates remain separate from database/rule updates. Grype checksum, schema and freshness
+checks remain enabled. HTTPS release checksums are not represented as verified vendor signatures.
+Legacy root multi-engine scan commands refuse external execution during migration; use
+[approved policy jobs](docs/SCANNERS.md). Native quick assessment remains available.
 
-```sh
-make check
-make container-test
-make release
-```
+## Compatibility and limits
 
-Disposable VM tests are required for systemd, networking, reboot, package, SSH, and scanner guarantees. See [docs/TESTING.md](docs/TESTING.md) for current evidence and outstanding tests. Public bug reports should follow [SECURITY.md](SECURITY.md); see [CONTRIBUTING.md](CONTRIBUTING.md) before proposing changes.
+Ubuntu 24.04 x86-64 with systemd is the evaluation platform. Debian and other detected
+systems are unverified; RHEL/Fedora mutation adapters are incomplete. Recognition is not
+support. Containers do not establish systemd, network, SSH or reboot guarantees.
 
-## License
+The tool targets small servers with no permanent scanner daemon. Jobs share a 512 MiB,
+25% CPU, 96-task ceiling; expensive scans can fail under that budget. Grype needs several
+GiB of storage. Neither restricted Lynis mode is equivalent to unrestricted root coverage.
 
-VPSFortify is distributed under the MIT License; see [LICENSE](LICENSE). Optional third-party scanner licenses are listed in [docs/SCANNERS.md](docs/SCANNERS.md). Scanner engines are installed separately and are not bundled in the VPSFortify source archive.
+An attacker with unrestricted root access is outside the protection claim. Upstream bugs,
+configuration mistakes, kernel vulnerabilities and forged worker-owned findings remain
+risks. See the [threat model](docs/THREAT-MODEL.md) and [residual risks](docs/RESIDUAL-RISKS.md).
+
+## Documentation
+
+- [Installation, upgrades and removal](docs/INSTALLATION.md)
+- [CLI, TUI, profiles and configuration](docs/USAGE.md)
+- [Hardening and access safety](docs/HARDENING.md) · [Recovery](docs/ROLLBACK.md)
+- [Scanner lifecycle](docs/SCANNERS.md) · [Isolation](docs/SCANNER-ISOLATION.md)
+- [Privilege inventory](docs/PRIVILEGE-MODEL.md) · [Architecture](docs/SECURITY-ARCHITECTURE.md)
+- [Storage quotas](docs/STORAGE.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Compatibility](docs/COMPATIBILITY.md) · [Validation](docs/VALIDATION.md)
+- [Maintainer release guide](docs/MAINTAINING.md)
+
+## Contribute and report problems
+
+Run `make check` on Linux. Use disposable VMs for hardening, networking and reboot tests.
+CI runs lint, unit/security-policy tests, secret detection, local documentation links and
+reproducible packaging. A separate VM workflow runs only inside new Ubuntu guests.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+Report vulnerabilities through [private security reporting](https://github.com/bvbvbv54/VPSFortify/security/advisories/new).
+Do not post credentials, infrastructure identifiers or production reports in issues.
+See [SECURITY.md](SECURITY.md). Public bugs and feature requests have dedicated templates.
+
+The roadmap prioritizes complete scanner lifecycle migration, measured engine compatibility,
+predefined reversible remediation, upstream signatures and a dedicated real-VPS test matrix.
+The [limitations](docs/LIMITATIONS.md) distinguish unsupported features from verified behavior.
+
+---
+
+MIT licensed. Third-party engines retain their own licenses and are credited in
+[the scanner inventory](docs/SCANNERS.md). Built for inspectable changes and recoverable operations.
