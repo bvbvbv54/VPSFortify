@@ -5,7 +5,6 @@ Maintainer: Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>
 Build-Depends: debhelper-compat (= 13), dh-python, python3 (>= 3.10), shellcheck, shfmt
 Standards-Version: 4.7.4.1
 Rules-Requires-Root: no
-X-Python3-Version: >= 3.10
 Homepage: https://github.com/bvbvbv54/VPSFortify
 Vcs-Git: https://github.com/bvbvbv54/VPSFortify.git -b packaging/debian
 Vcs-Browser: https://github.com/bvbvbv54/VPSFortify/tree/packaging/debian
