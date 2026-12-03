@@ -19,7 +19,7 @@ ssh_context() {
     [[ -n ${SSH_CONNECTION:-} ]] || return 1
     read -r client cport server sport <<<"$SSH_CONNECTION"
     valid_port "$sport" && valid_port "$cport" || return 1
-    "$PYTHON" - "$client" "$server" <<'PY' || return 1
+    "$PYTHON" -I -S - "$client" "$server" <<'PY' || return 1
 import ipaddress, sys
 for value in sys.argv[1:]:
     ipaddress.ip_address(value)

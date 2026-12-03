@@ -10,7 +10,7 @@ log() {
 have() { command -v "$1" >/dev/null 2>&1; }
 finding() {
     # id, category, risk, status, description, expected, observed, method, remedy, limitation
-    "$PYTHON" "$ROOT/reporting/report.py" finding "$@" >>"$FINDINGS"
+    "$PYTHON" -I -S "$ROOT/reporting/report.py" finding "$@" >>"$FINDINGS"
     [[ $FORMAT == terminal ]] && log "$4" "$1: $5 — $8"
     return 0
 }

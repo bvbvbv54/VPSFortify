@@ -62,7 +62,7 @@ ssh_preflight() {
     [[ -f $keyfile && ! -L $keyfile ]] || die 'No regular authorized_keys file'
     fingerprints=$(ssh-keygen -lf "$keyfile" 2>/dev/null) || die 'No usable administrative public key'
     [[ -n $fingerprints ]] || die 'Administrative key inventory is empty'
-    "$PYTHON" "$ROOT/modules/ssh/permissions.py" "$home" "$keyfile" "$(id -u "$ADMIN_USER")"
+    "$PYTHON" -I -S "$ROOT/modules/ssh/permissions.py" "$home" "$keyfile" "$(id -u "$ADMIN_USER")"
     sudo_permissions=$(sudo -n -l -U "$ADMIN_USER") || die 'Cannot inspect administrative sudo privileges'
     grep -Eq '\(ALL( : ALL|:ALL)?\).*NOPASSWD: ALL|\(ALL\).*NOPASSWD: ALL' <<<"$sudo_permissions" || die 'Automatic connection confirmation requires verified passwordless full administration'
     SSH_SERVICE=$(service_ssh) || die 'No active conventional sshd service'

@@ -9,7 +9,7 @@ tls_audit() {
         return
     fi
     local record output
-    if ! output=$("$PYTHON" "$ROOT/modules/tls/endpoint.py" "$TLS_HOST" "$TLS_PORT"); then
+    if ! output=$("$PYTHON" -I -S "$ROOT/modules/tls/endpoint.py" "$TLS_HOST" "$TLS_PORT"); then
         finding TLS-CERTIFICATE tls high UNKNOWN 'TLS endpoint verification' 'Completed bounded endpoint check' 'Probe failed' 'TLS probe execution status' 'Review resolver and system trust capabilities' 'No endpoint result available'
         return
     fi

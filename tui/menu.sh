@@ -107,16 +107,16 @@ tui_main() {
 tui_scanner() {
     local choice
     choice=$(tui_choose 'Security Scanner — installs, database updates and scans are separate' \
-        '[00] Back' '[01] Quick native audit' '[02] Full offline scan' '[03] Post-breach indicators' \
-        '[04] Engine inventory and health' '[05] Install or update one engine' '[06] Update vulnerability database' \
+        '[00] Back' '[01] Quick native audit' '[02] Approved external scanner jobs' '[03] Post-breach native assessment' \
+        '[04] Engine inventory and health' '[05] Install or update one engine' '[06] Approved database update job' \
         '[07] Import reviewed YARA-X rules' '[08] Initialize trusted AIDE baseline') || return 0
     case $choice in
         1) "$ROOT/bin/vpsfortify" scanner scan --profile quick ;;
-        2) "$ROOT/bin/vpsfortify" scanner scan --profile full ;;
-        3) "$ROOT/bin/vpsfortify" scanner scan --profile post-breach ;;
+        2) printf 'Review approved jobs: vpsfortify security show\nAdministrator start: sudo vpsfortify security run JOB\nPrivate result: sudo vpsfortify security report JOB\n' ;;
+        3) recovery_command assess || true ;;
         4) "$ROOT/bin/vpsfortify" scanner health ;;
         5) printf 'Use CLI: scanner install ENGINE --version VERSION --approve --allow-network\n' ;;
-        6) printf 'Use CLI: scanner update grype-db|clamav-db --approve --allow-network\n' ;;
+        6) printf 'Use an approved grype-db or clamav-db policy job: sudo vpsfortify security run JOB\n' ;;
         7) printf 'Use CLI: scanner rules-import SOURCE --sha256 HASH --version ID --license ID --coverage TEXT --positive-control FILE --approve\n' ;;
         8) printf 'Use CLI after confirming host cleanliness: scanner aide-baseline --scope PATH --approve\n' ;;
     esac

@@ -17,7 +17,7 @@ users_audit() {
         # Only fingerprints and comments, never public-key payloads or private material.
         finding "IAM-KEYS-$user" users high "$status" 'Authorized-key fingerprint inventory' 'Approved unique fingerprints' "$fingerprints" 'ssh-keygen -lf conventional authorized_keys' 'Compare against a trusted out-of-band inventory' 'Custom AuthorizedKeysFile/Command, CA and Match-based authorization require separate review; comments may be untrusted'
         perms=$(stat -c '%a %U' "$keyfile" "$home/.ssh" 2>/dev/null || true)
-        if "$PYTHON" "$ROOT/modules/ssh/permissions.py" "$home" "$keyfile" "$uid" >/dev/null 2>&1; then status=PASS; else status=FAIL; fi
+        if "$PYTHON" -I -S "$ROOT/modules/ssh/permissions.py" "$home" "$keyfile" "$uid" >/dev/null 2>&1; then status=PASS; else status=FAIL; fi
         finding "IAM-KEYPERMS-$user" users high "$status" 'SSH path ownership and permissions' 'No unsafe symlinks or group/world write; key file 0600' "$perms" 'lstat of home ancestors, .ssh and key file' 'Review ownership and modes; avoid recursive changes' 'Conventional local key location only'
         total=$(awk 'NF{n++} END{print n+0}' <<<"$fingerprints")
         unique=$(awk 'NF{print $2}' <<<"$fingerprints" | sort -u | wc -l)

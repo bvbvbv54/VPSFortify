@@ -52,8 +52,8 @@ monitor_command() {
     case ${1:-status} in
         baseline)
             lock_state
-            "$PYTHON" "$ROOT/modules/monitoring/snapshot.py" snapshot >"$WORK/baseline.json"
-            "$PYTHON" - "$WORK/baseline.json" "$ROOT" <<'PY'
+            "$PYTHON" -I -S "$ROOT/modules/monitoring/snapshot.py" snapshot >"$WORK/baseline.json"
+            "$PYTHON" -I -S - "$WORK/baseline.json" "$ROOT" <<'PY'
 import importlib.util, pathlib, sys
 spec = importlib.util.spec_from_file_location('state', pathlib.Path(sys.argv[2]) / 'core/state.py')
 m = importlib.util.module_from_spec(spec)

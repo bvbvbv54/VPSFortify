@@ -35,7 +35,7 @@ done
 source "$ROOT/tui/menu.sh"
 help_text() {
     cat <<'EOF'
-VPSFortify 0.1.0-dev — Linux VPS security controls and assessment
+VPSFortify 0.1.0-alpha.1 — Linux VPS security controls and assessment
 Usage: vpsfortify [command] [options]
 
 audit | verify | status       Read-only assessment (default writes temporary reports only)
@@ -51,7 +51,7 @@ report                       Current assessment in selected format
 scanner list|health          Inspect scanner registry and engine health
 scanner install ENGINE       Explicit scanner installation (requires approval and network flags)
 scanner update TARGET        Explicit vulnerability database update
-scanner scan                 Quick, full or post-breach read-only scan
+scanner scan                 Native quick assessment (external profiles require policy jobs)
 security show|validate|apply  Inspect/approve root-owned autonomous policy
 security run|report JOB       Run an approved job / display sanitized results
 security disable|revoke       Stop approved jobs / remove their service units
@@ -70,7 +70,7 @@ Options:
   --help --version
 
 Exit: 0 complete/pass, 1 execution/refusal, 2 failed findings, 3 incomplete assessment.
-Apply is experimental pending disposable VM integration and reboot testing.
+Alpha: review documented limits; test hardening on disposable infrastructure first.
 EOF
 }
 COMMAND=${1:-menu}
@@ -80,7 +80,7 @@ case $COMMAND in --help | -h)
     exit 0
     ;;
 --version)
-    printf 'VPSFortify 0.1.0-dev\n'
+    printf 'VPSFortify 0.1.0-alpha.1\n'
     exit 0
     ;;
 esac

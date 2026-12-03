@@ -24,7 +24,7 @@ def service(j, protected=()):
         '[Service]', 'Type=oneshot', 'User=' + user, 'Group=' + user, 'Slice=vpsfortify-security.slice',
         'ExecStart=/usr/bin/python3 -I -S ' + str(ROOT / 'security/worker.py') + ' ' + j['id'],
         'WorkingDirectory=' + str(work), 'Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C LC_ALL=C',
-        'RuntimeDirectory=vpsfortify-job-' + j['id'], 'RuntimeDirectoryMode=0700',
+        'TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=16M,nr_inodes=2048,mode=1777 /var/tmp:rw,nosuid,nodev,noexec,size=16M,nr_inodes=2048,mode=1777',
         'UMask=0077', 'NoNewPrivileges=yes',
         'CapabilityBoundingSet=' + ('CAP_DAC_READ_SEARCH' if elevated else ''),
         'AmbientCapabilities=' + ('CAP_DAC_READ_SEARCH' if elevated else ''),
@@ -58,7 +58,7 @@ def service(j, protected=()):
                   'BindReadOnlyPaths=/usr /bin /sbin /lib -/lib64 -/etc/ld.so.cache -/etc/alternatives -/etc/os-release /etc/passwd /etc/group /proc',
                   'ProtectProc=invisible', 'ProcSubset=pid',
                   'BindReadOnlyPaths=' + str(ROOT) + ' /etc/vpsfortify',
-                  'BindPaths=' + str(work) + ' /run/vpsfortify-job-' + j['id']]
+                  'BindPaths=' + str(work)]
         if observe:
             lines += ['BindReadOnlyPaths=-/etc/passwd -/etc/group -/etc/apt/apt.conf.d/20auto-upgrades -/etc/fail2ban/jail.d/vpsfortify.local']
         if op in ('grype', 'grype-db'):
@@ -76,7 +76,7 @@ def service(j, protected=()):
     else:
         lines += ['ReadWritePaths=' + str(work),
                   'TemporaryFileSystem=' + str(STATE) + ':ro',
-                  'BindPaths=' + str(work) + ' /run/vpsfortify-job-' + j['id'],
+                  'BindPaths=' + str(work),
                   'TemporaryFileSystem=/run:ro', 'InaccessiblePaths=-/etc/ssl/private -/etc/shadow -/etc/gshadow',
                   'InaccessiblePaths=-/var/lib/vpsfortify/state -/var/lib/vpsfortify/runs -/var/lib/vpsfortify/backups -/var/lib/vpsfortify/baselines -/var/lib/vpsfortify/reports',
                   'InaccessiblePaths=-/var/lib/vpsfortify/scanners/baselines -/var/lib/vpsfortify/scanners/reports',

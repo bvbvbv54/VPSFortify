@@ -127,7 +127,7 @@ def execute(j, work):
     # Executable and rules are immutable to this identity. Updates only touch its database.
     if j['rules']:
         trusted(j['rules'])
-    runtime = Path(('/var/cache/' if j['operation'] in MAINTENANCE else '/run/') + 'vpsfortify-job-' + j['id'])
+    runtime = Path(('/var/cache/' if j['operation'] in MAINTENANCE else str(work) + '/') + 'vpsfortify-job-' + j['id'])
     if j['operation'] in MAINTENANCE:
         import shutil
         if j['operation'] == 'grype-db':
@@ -145,6 +145,9 @@ def execute(j, work):
                     shutil.rmtree(old)
         if shutil.disk_usage(runtime).free < 8 * 1024**3:
             return dict(status='insufficient-disk-headroom', limitation='Database update requires 8 GiB free; no update performed.')
+    runtime.mkdir(mode=0o700, exist_ok=True)
+    if runtime.is_symlink() or runtime.stat().st_uid != os.geteuid():
+        raise ValueError('unsafe scratch directory')
     with tempfile.TemporaryDirectory(prefix='job-', dir=runtime) as name:
         temp = Path(name)
         argv, limitation = command(j, work, temp)
@@ -238,6 +241,8 @@ def main():
     if 'NoNewPrivs:\t1' not in status or ('CapBnd:\t' + expected) not in status or ('CapEff:\t' + expected) not in status:
         raise ValueError('required sandbox privilege restrictions absent')
     work = workspace(j)
+    from storage import check_job
+    check_job(j)
     import stat
     info = work.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:

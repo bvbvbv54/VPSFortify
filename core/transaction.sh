@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-state() { "$PYTHON" "$ROOT/core/state.py" "$@"; }
+state() { "$PYTHON" -I -S "$ROOT/core/state.py" "$@"; }
 require_root() { ((EUID == 0)) || die 'This operation requires root'; }
 lock_state() {
     require_root
@@ -28,7 +28,7 @@ write_config() {
 schedule_rollback() {
     [[ $INIT == systemd ]] || die 'Independent rollback requires a running systemd manager'
     [[ $ROOT == /usr/local/lib/vpsfortify ]] || die 'Install into the trusted system path before applying changes'
-    "$PYTHON" "$ROOT/scripts/trusted.py" "$ROOT"
+    "$PYTHON" -I -S "$ROOT/scripts/trusted.py" "$ROOT"
     local unit=vpsfortify-rollback-$RUN_ID
     state set "$RUN_ID" timer "$unit"
     systemd-run --quiet --unit="$unit" --on-active="${ROLLBACK_SECONDS}s" \
@@ -69,7 +69,7 @@ rollback_run() {
         elif [[ $enabled == disabled || $enabled == not-found || -z $enabled ]]; then
             if systemctl is-enabled --quiet "$s"; then systemctl disable "$s" || return 1; fi
         fi
-    done < <("$PYTHON" -c 'import json,sys; print("\n".join("\t".join((r["name"],r["active"],r["enabled"])) for r in json.load(sys.stdin)))' <<<"$services")
+    done < <("$PYTHON" -I -S -c 'import json,sys; print("\n".join("\t".join((r["name"],r["active"],r["enabled"])) for r in json.load(sys.stdin)))' <<<"$services")
     state set "$run" status rolled-back || return 1
     cancel_timer "$run" || return 1
     log ROLLBACK "Restored transaction $run; installed packages are retained"

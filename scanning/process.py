@@ -42,6 +42,7 @@ def _run(argv, directory, env, *, timeout=120, memory_mb=512, sandbox=True, onli
                       'NoNewPrivileges=yes', f'MemoryMax={memory_mb}M', 'MemorySwapMax=0',
                       'CPUQuota=25%', 'TasksMax=64', 'Nice=19', 'IOWeight=10', 'UMask=0077',
                       'LimitCORE=0', 'LimitFSIZE=16M', 'OOMScoreAdjust=1000',
+                      'TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=16M,nr_inodes=2048,mode=1777 /var/tmp:rw,nosuid,nodev,noexec,size=16M,nr_inodes=2048,mode=1777',
                       'ReadWritePaths=' + ' '.join(map(str, [directory, *writable])),
                       f'WorkingDirectory={working_directory or directory}',
                       f'RuntimeMaxSec={timeout}s', 'KillMode=control-group',

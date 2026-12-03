@@ -185,6 +185,9 @@ def apply(p):
         if path.exists() or path.is_symlink():
             trusted(path)
     provision()
+    from storage import check_job
+    for approved in p["jobs"]:
+        check_job(approved)
     for j in p['jobs']:
         if identity(j) != 'root' or j['operation'] == 'aide-protected':
             SANDBOXES.mkdir(mode=0o755, exist_ok=True)

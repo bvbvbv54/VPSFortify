@@ -19,9 +19,16 @@ run_audit() {
         log RUNNING "Auditing $module"
         "${module}_audit"
     done
-    "$PYTHON" "$ROOT/reporting/report.py" render "$FINDINGS" "$FORMAT"
-    log PASS "Audit completed in $((SECONDS - started)) seconds; review findings and limitations"
-    "$PYTHON" "$ROOT/reporting/report.py" exit "$FINDINGS"
+    "$PYTHON" -I -S "$ROOT/reporting/report.py" render "$FINDINGS" "$FORMAT"
+    local result=0
+    "$PYTHON" -I -S "$ROOT/reporting/report.py" exit "$FINDINGS" || result=$?
+    case $result in
+        0) log PASS "Audit completed in $((SECONDS - started)) seconds" ;;
+        2) log WARN 'Audit completed with findings requiring review' ;;
+        3) log UNKNOWN 'Audit incomplete; unavailable observations are not passes' ;;
+        *) log FAIL 'Audit execution failed' ;;
+    esac
+    return "$result"
 }
 plan_run() {
     module_list "$MODULES"
@@ -72,7 +79,7 @@ harden_run() {
     FORMAT=json
     run_audit "$KNOWN_MODULES" >"$RUN_DIR/after.json" || [[ $? == 2 || $? == 3 ]]
     cp "$FINDINGS" "$RUN_DIR/after.jsonl"
-    "$PYTHON" "$ROOT/reporting/report.py" compare "$RUN_DIR/before.jsonl" "$RUN_DIR/after.jsonl" >"$RUN_DIR/comparison.json"
+    "$PYTHON" -I -S "$ROOT/reporting/report.py" compare "$RUN_DIR/before.jsonl" "$RUN_DIR/after.jsonl" >"$RUN_DIR/comparison.json"
     FORMAT=$previous_format
     local guard
     guard=$(state get "$RUN_ID" connection_guard 2>/dev/null || true)
@@ -106,7 +113,7 @@ confirm_run() {
     modules=$(state get "$RUN_ARG" modules)
     while IFS= read -r module; do
         case $module in ssh | firewall | fail2ban | updates) "${module}_verify" || die "$module verification failed; rollback remains armed" ;; esac
-    done < <("$PYTHON" -c 'import json,sys;print("\n".join(json.load(sys.stdin)))' <<<"$modules")
+    done < <("$PYTHON" -I -S -c 'import json,sys;print("\n".join(json.load(sys.stdin)))' <<<"$modules")
     state set "$RUN_ARG" status committed
     cancel_timer "$RUN_ARG"
     log PASS "Committed $RUN_ARG after separate administrative SSH connection"

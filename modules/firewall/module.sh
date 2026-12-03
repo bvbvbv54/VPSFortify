@@ -15,7 +15,7 @@ firewall_audit() {
     fi
     finding FW-POLICY firewall critical "$status" 'Host firewall effective policy' 'Reviewed IPv4/IPv6 ingress and forwarding policy' "$manager: $output" 'ufw status / firewall-cmd / nft list ruleset' 'Review complete rule ordering and required traffic' 'Local rules do not prove external reachability; cloud firewall unknown'
     if have nft && probe nft list table inet vpsfortify >"$WORK/firewall-observed"; then
-        if "$PYTHON" "$ROOT/modules/firewall/verify.py"; then status=PASS; else status=FAIL; fi
+        if "$PYTHON" -I -S "$ROOT/modules/firewall/verify.py"; then status=PASS; else status=FAIL; fi
         finding FW-MANAGED firewall high "$status" 'Managed firewall runtime structure' 'inet input/forward drop policies and connection/loopback/ICMP rules' "$status" 'nft JSON semantic inspection' 'Reapply a reviewed firewall plan' 'Other host or provider rules may block allowed traffic; application port need is administrator supplied'
     fi
     finding FW-CLOUD firewall medium UNKNOWN 'Provider firewall' 'Independently inspected provider policy' uninspected 'No provider integration configured' 'Review provider console and externally test approved service ports' 'No internet reachability conclusion from local inspection'
@@ -115,6 +115,6 @@ EOF
     state set "$RUN_ID" connection_guard "$ADMIN_USER"
 }
 firewall_verify() {
-    "$PYTHON" "$ROOT/modules/firewall/verify.py" "${SSH_CURRENT_PORT:-}" && systemctl is-enabled --quiet vpsfortify-firewall.service
+    "$PYTHON" -I -S "$ROOT/modules/firewall/verify.py" "${SSH_CURRENT_PORT:-}" && systemctl is-enabled --quiet vpsfortify-firewall.service
 }
 firewall_rollback() { rollback_run "$1"; }

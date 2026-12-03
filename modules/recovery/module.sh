@@ -22,7 +22,7 @@ recovery_command() {
             systemctl list-units --all --no-pager >"$evidence/units.txt"
             systemctl list-timers --all --no-pager >"$evidence/timers.txt"
             journalctl -u ssh.service -u sshd.service --since '24 hours ago' -n 3000 --no-pager >"$evidence/authentication.txt"
-            "$PYTHON" "$ROOT/modules/monitoring/snapshot.py" snapshot >"$evidence/security-snapshot.json"
+            "$PYTHON" -I -S "$ROOT/modules/monitoring/snapshot.py" snapshot >"$evidence/security-snapshot.json"
             (
                 cd "$evidence" || exit
                 sha256sum ./*.txt ./*.json >SHA256SUMS
