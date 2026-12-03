@@ -3,7 +3,7 @@ set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 case "$1" in
-    remove|upgrade|deconfigure)
+    remove|upgrade|deconfigure|failed-upgrade|disappear)
         python3 -I -S /usr/share/vpsfortify/scripts/package_guard.py
         ;;
 esac
