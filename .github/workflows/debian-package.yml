@@ -40,6 +40,9 @@ jobs:
           sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg sid /srv/sid-amd64-sbuild https://deb.debian.org/debian
           sudo sbuild-adduser "$USER"
           sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-get update
+      - name: Record optional scanner packages in the signed SID indexes
+        run: |
+          sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-cache policy lynis grype aide clamav gitleaks yara-x osquery
       - name: Build Debian source and binary packages
         shell: bash
         run: |
