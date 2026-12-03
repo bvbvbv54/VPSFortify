@@ -1,0 +1,36 @@
+name: Disposable Ubuntu VM
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  virtual-machine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [native, security]
+    steps:
+      - name: Check out exact event commit (SHA-256 repository)
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "$REPOSITORY_URL"
+          git fetch --no-tags origin "$SOURCE_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Install hypervisor tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils openssh-client acl
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Run changes only inside a disposable VM
+        env:
+          SUITE: ${{ matrix.suite }}
+          VM_MEMORY: '1024'
+          VM_CPUS: '1'
+        run: |
+          if [ "$SUITE" = security ]; then export VM_SECURITY_ONLY=1; fi
+          bash tests/integration/vm.sh

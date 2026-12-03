@@ -3,3 +3,14 @@ dist/
 __pycache__/
 *.pyc
 .test-output/
+
+# Local credentials, infrastructure artifacts and generated captures
+.env
+.env.*
+*.key
+*.pem
+*.log
+*.cast
+*.qcow2
+*.img
+*.pid
