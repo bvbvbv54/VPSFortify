@@ -28,6 +28,19 @@ class CLI(unittest.TestCase):
         self.assertEqual(self.cli('--help').returncode, 0)
         self.assertIn('0.1.0', self.cli('--version').stdout)
 
+    def test_native_python_does_not_load_administrator_user_site(self):
+        import sys
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            marker = base / 'executed'
+            site = base / ('lib/python%d.%d/site-packages' % sys.version_info[:2])
+            site.mkdir(parents=True)
+            (site / 'usercustomize.py').write_text('open(%r, "w").write("synthetic")' % str(marker))
+            env = dict(os.environ, PYTHONUSERBASE=str(base), PYTHONPATH=str(site), HOME=str(base))
+            result = self.cli('audit', '--module', 'backups', '--format', 'json', env=env)
+            self.assertIn(result.returncode, (0, 2, 3), result.stderr)
+            self.assertFalse(marker.exists())
+
     def test_unknown_options_modules_and_profiles(self):
         for args in [('audit', '--module', '../anything'), ('plan', '--profile', '../bad'),
                      ('audit', '--format', 'invalid'), ('plan', '--yes'), ('plan', '--config'),

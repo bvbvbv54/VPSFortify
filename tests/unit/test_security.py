@@ -205,5 +205,13 @@ class PolicyBoundary(unittest.TestCase):
         self.assertEqual(result['status'], 'database-timed-out')
 
 
+    def test_missing_disk_quota_refuses_without_mutation(self):
+        storage = importlib.import_module('storage')
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(ValueError):
+                storage.verify(d, os.geteuid())
+            self.assertEqual(list(Path(d).iterdir()), [])
+
+
 if __name__ == '__main__':
     unittest.main()

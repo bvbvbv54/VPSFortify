@@ -23,13 +23,14 @@ cleanup() {
     rm -rf -- "$VM_DIR"
 }
 trap cleanup EXIT
-mkdir -p /cache
-IMAGE=/cache/noble-server-cloudimg-amd64.img
+CACHE_DIR=${VM_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/vpsfortify}
+mkdir -p "$CACHE_DIR"
+IMAGE=$CACHE_DIR/noble-server-cloudimg-amd64.img
 if [[ ! -s $IMAGE ]]; then
     if [[ ! -s $IMAGE.part ]]; then curl --fail --location --retry 2 --output "$IMAGE.part" https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img; fi
-    curl --fail --location --output /cache/SHA256SUMS https://cloud-images.ubuntu.com/noble/current/SHA256SUMS
+    curl --fail --location --output "$CACHE_DIR/SHA256SUMS" https://cloud-images.ubuntu.com/noble/current/SHA256SUMS
     (
-        cd /cache || exit
+        cd "$CACHE_DIR" || exit
         grep 'noble-server-cloudimg-amd64.img$' SHA256SUMS | sed 's/noble-server-cloudimg-amd64.img$/noble-server-cloudimg-amd64.img.part/' | sha256sum --check -
     )
     mv -- "$IMAGE.part" "$IMAGE"
@@ -46,7 +47,7 @@ users:
     ssh_authorized_keys:
       - $(cat "$VM_DIR/key.pub")
 package_update: true
-packages: [python3, nftables, fail2ban, unattended-upgrades, curl, git, xz-utils, make, shellcheck, shfmt]
+packages: [python3, nftables, fail2ban, unattended-upgrades, curl, git, xz-utils, make, shellcheck, shfmt, quota]
 write_files:
   - path: /etc/fail2ban/jail.d/10-vpsfortify-fixture.local
     permissions: '0644'
@@ -96,11 +97,13 @@ done
     exit 1
 }
 printf 'PASS: disposable Ubuntu VM booted and cloud-init completed\n'
-tar --exclude=__pycache__ -czf "$VM_DIR/source.tgz" bin core adapters modules profiles reporting tui scripts scanning security tests examples docs Makefile
+tar --exclude=__pycache__ -czf "$VM_DIR/source.tgz" bin core adapters modules profiles reporting tui scripts scanning security tests examples docs Makefile VERSION
 base64 -w0 "$VM_DIR/source.tgz" | "${SSH[@]}" 'base64 -d | sudo tar -xz -C /opt'
 "${SSH[@]}" 'sudo mkdir -m 700 /root/vpsfortify-install-env && printf "open(\"/root/vpsfortify-install-env/executed\", \"w\").write(\"synthetic environment fixture\")\n" | sudo tee /root/vpsfortify-install-env/sitecustomize.py >/dev/null && sudo env PYTHONPATH=/root/vpsfortify-install-env bash /opt/scripts/install.sh && sudo test ! -e /root/vpsfortify-install-env/executed'
+"${SSH[@]}" 'sudo bash /opt/scripts/install.sh && vpsfortify --version'
 if [[ ${VM_SECURITY_ONLY:-0} == 1 ]]; then
     "${SSH[@]}" 'sudo touch /vpsfortify-disposable; sudo make -C /opt check'
+    "${SSH[@]}" 'sudo python3 /opt/tests/integration/quota_fixture.py'
     "${SSH[@]}" 'sudo python3 /opt/tests/integration/security_boundary.py'
     "${SSH[@]}" 'sudo bash /usr/local/lib/vpsfortify/scripts/uninstall.sh && test ! -e /usr/local/bin/vpsfortify && test ! -e /usr/local/lib/vpsfortify && sudo test -d /var/lib/vpsfortify-workers && sudo test -f /etc/vpsfortify/autonomous.json'
     "${SSH[@]}" 'printf "PASS: fresh administrative SSH connection after explicit removal; code removed and protected data retained\n"'

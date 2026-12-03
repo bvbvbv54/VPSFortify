@@ -261,6 +261,20 @@ else:
     assert 'MemoryMax=201326592' in show and 'TasksMax=32' in show and 'NoNewPrivileges=yes' in show
     print('PASS: actual scanner and parser ran unprivileged in minimal namespace with protected host data absent; configured cgroup limits measured')
     print(json.dumps({'scanner_metrics': result['metrics'], 'effective_limits': show}, sort_keys=True))
+    # Root changes quota state only on this disposable guest. An already-approved
+    # timer must refuse its next invocation without relying on controller preflight.
+    report_before_quota = sha(STATE / 'vf-yara-x/synthetic-scan.json')
+    run(['/usr/sbin/quotaoff', '-u', '/'])
+    try:
+        refused = run(['/usr/bin/systemctl', 'start', 'vpsfortify-job-synthetic-scan.service'], good=False)
+        assert refused.returncode != 0
+        assert report_before_quota == sha(STATE / 'vf-yara-x/synthetic-scan.json')
+        stale_quota = json.loads(ctl('report', 'synthetic-scan').stdout)
+        assert stale_quota['status'] in ('stale-report', 'in-progress-or-failed-service')
+    finally:
+        run(['/usr/sbin/quotaon', '-u', '/'])
+    run(['/usr/bin/systemctl', 'start', 'vpsfortify-job-synthetic-scan.service'])
+    print('PASS: already-approved worker refused execution after quota enforcement disappeared; prior report unchanged and stale')
     (selected / 'mode').write_text('tasks')
     run(['/usr/bin/systemctl', 'start', 'vpsfortify-job-synthetic-scan.service'])
     task_report = json.loads((STATE / 'vf-yara-x/synthetic-scan.json').read_text())
