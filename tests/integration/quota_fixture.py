@@ -7,9 +7,11 @@ import pwd
 import subprocess
 import sys
 
-assert os.geteuid() == 0 and Path('/vpsfortify-disposable').is_file()
-assert 'ID=ubuntu\n' in Path('/etc/os-release').read_text()
-sys.path.insert(0, '/usr/local/lib/vpsfortify/security')
+if os.geteuid() != 0 or not Path('/vpsfortify-disposable').is_file():
+    raise SystemExit('requires a marked disposable guest as root')
+assert any('ID=' + os_id + '\n' in Path('/etc/os-release').read_text() for os_id in ('ubuntu', 'debian'))
+ROOT = Path('/usr/share/vpsfortify') if Path('/usr/share/vpsfortify').is_dir() else Path('/usr/local/lib/vpsfortify')
+sys.path.insert(0, str(ROOT / 'security'))
 from policy import ACCOUNTS
 
 
@@ -17,14 +19,15 @@ def run(args):
     return subprocess.run(args, check=True, capture_output=True, text=True, timeout=120)
 
 
-run(['/usr/local/bin/vpsfortify', 'security', 'accounts-install'])
+run([str(ROOT / 'bin/vpsfortify'), 'security', 'accounts-install'])
 policy = Path('/root/quota-negative.json')
 policy.write_text(Path('/opt/examples/security-policy.json').read_text())
 policy.chmod(0o600)
-p = subprocess.run(['/usr/local/bin/vpsfortify', 'security', 'apply', str(policy), '--approve'], capture_output=True)
+p = subprocess.run([str(ROOT / 'bin/vpsfortify'), 'security', 'apply', str(policy), '--approve'], capture_output=True)
 assert p.returncode != 0 and b'quota' in p.stderr
 assert not Path('/etc/systemd/system/vpsfortify-job-public-metadata.service').exists()
-run(['/usr/bin/apt-get', 'install', '-y', '--no-install-recommends', 'linux-modules-extra-' + os.uname().release])
+if 'ID=ubuntu\n' in Path('/etc/os-release').read_text():
+    run(['/usr/bin/apt-get', 'install', '-y', '--no-install-recommends', 'linux-modules-extra-' + os.uname().release])
 run(['/usr/sbin/modprobe', 'quota_v2'])
 run(['/usr/bin/mount', '-o', 'remount,usrquota', '/'])
 run(['/usr/sbin/quotacheck', '-cum', '/'])

@@ -11,10 +11,10 @@ import time
 
 if os.geteuid() != 0 or not Path('/vpsfortify-disposable').is_file() or not Path('/run/systemd/system').is_dir():
     raise SystemExit('requires marked disposable systemd guest as root')
-if 'ID=ubuntu\n' not in Path('/etc/os-release').read_text():
-    raise SystemExit('Ubuntu guest required')
+if not any('ID=' + os_id + '\n' in Path('/etc/os-release').read_text() for os_id in ('ubuntu', 'debian')):
+    raise SystemExit('Debian or Ubuntu guest required')
 
-ROOT = Path('/usr/local/lib/vpsfortify')
+ROOT = Path('/usr/share/vpsfortify') if Path('/usr/share/vpsfortify').is_dir() else Path('/usr/local/lib/vpsfortify')
 sys.path.insert(0, str(ROOT / 'security'))
 from policy import ACCOUNTS, STATE
 
@@ -29,7 +29,7 @@ def run(args, good=True):
 
 
 def ctl(*args, good=True):
-    return run(['/usr/local/bin/vpsfortify', 'security', *args], good=good)
+    return run([str(ROOT / 'bin/vpsfortify'), 'security', *args], good=good)
 
 
 def sha(path):
@@ -103,6 +103,7 @@ elif mode.exists() and mode.read_text()=='memory':
     raise SystemExit(len(block)==0)
 print(json.dumps({'path':'/srv/vpsfortify-fixture/benign.txt','rules':[{'identifier':name}]}))
 ''')
+    scanner.write_text(scanner.read_text().replace('/usr/local/lib/vpsfortify/security/worker.py', str(ROOT / 'security/worker.py')))
     scanner.chmod(0o755)
     unrelated = Path('/srv/vpsfortify-unrelated-secret')
     unrelated.write_text('synthetic unrelated canary\n')

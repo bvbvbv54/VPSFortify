@@ -27,7 +27,7 @@ write_config() {
 }
 schedule_rollback() {
     [[ $INIT == systemd ]] || die 'Independent rollback requires a running systemd manager'
-    [[ $ROOT == /usr/local/lib/vpsfortify ]] || die 'Install into the trusted system path before applying changes'
+    [[ $ROOT == /usr/local/lib/vpsfortify || $ROOT == /usr/share/vpsfortify ]] || die 'Install into the trusted system path before applying changes'
     "$PYTHON" -I -S "$ROOT/scripts/trusted.py" "$ROOT"
     local unit=vpsfortify-rollback-$RUN_ID
     state set "$RUN_ID" timer "$unit"

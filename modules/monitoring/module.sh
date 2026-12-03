@@ -11,12 +11,12 @@ monitoring_audit() {
 monitoring_plan() { printf 'Monitoring: root-owned read-only audit timer and local baseline; no remediation.\n'; }
 monitoring_backup() { :; }
 monitoring_apply() {
-    cat >"$WORK/monitor.service" <<'EOF'
+    cat >"$WORK/monitor.service" <<EOF
 [Unit]
 Description=VPSFortify read-only scheduled audit
 [Service]
 Type=oneshot
-ExecStart=/usr/local/lib/vpsfortify/bin/vpsfortify audit --format json
+ExecStart=$ROOT/bin/vpsfortify audit --format json
 User=root
 UMask=0077
 NoNewPrivileges=true

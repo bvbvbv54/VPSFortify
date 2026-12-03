@@ -171,6 +171,8 @@ def release_plan(name, version):
 
 
 def install(name, version, approve, network):
+    if Path(__file__).resolve().parents[1] == Path('/usr/share/vpsfortify'):
+        raise ValueError('Distribution-managed installation: install optional scanners using APT; upstream executable downloads are disabled')
     if name == 'native':
         raise ValueError('native engine is installed with VPSFortify')
     present = detect(name)

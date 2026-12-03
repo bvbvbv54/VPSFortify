@@ -1,0 +1,14 @@
+#!/bin/sh
+# autopkgtest guarantees a disposable machine for this test's declared restrictions.
+set -eu
+[ -n "${AUTOPKGTEST_TMP:-}" ] && [ -d "$AUTOPKGTEST_TMP" ] || exit 77
+[ -n "${AUTOPKGTEST_ARTIFACTS:-}" ] || exit 77
+case "$(cat /etc/os-release)" in
+    *ID=debian*|*ID=ubuntu*) ;;
+    *) echo 'Unsupported disposable test OS' >&2; exit 77 ;;
+esac
+touch /vpsfortify-disposable
+mkdir -p /opt/examples
+cp examples/security-policy.json /opt/examples/security-policy.json
+python3 -I -S tests/integration/quota_fixture.py
+python3 -I -S tests/integration/security_boundary.py

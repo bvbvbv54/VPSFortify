@@ -1,0 +1,6 @@
+Tests: smoke
+Depends: @, python3
+
+Tests: security-boundary
+Depends: @, python3, quota, sudo, openssh-server, make, shellcheck, shfmt
+Restrictions: needs-root, isolation-machine, breaks-testbed

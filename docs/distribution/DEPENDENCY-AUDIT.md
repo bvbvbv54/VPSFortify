@@ -1,0 +1,20 @@
+# Dependency and scanner audit
+
+The source package does not download or bundle executables. Runtime scanner engines are optional integrations; package install is not scanner install. Availability below was checked against a signed Debian unstable package index in the disposable Debian environment on 2026-12-03; archive contents may change.
+
+| Component | Purpose / package availability | License / distribution | VPSFortify role and privilege | Status |
+|---|---|---|---|---|
+| Python 3.10+ | Application runtime; in Debian and Ubuntu | Python license; use distribution package | Core, unprivileged CLI; root helper path is a separate explicit authorization | Required |
+| Bash, iproute2, procps, systemd, passwd | Core host probes and service/identity metadata | Distribution packages | No package lifecycle hardening; scanner jobs require systemd and enforced quotas to run | Required; compatibility tests incomplete |
+| Pillow, DejaVu core | Build-time generation of screenshots | Distro-managed packages; no font binary bundled | Docs build only | Build dependency |
+| Lynis | System security auditing; Debian package available (`lynis`) | GPL-3.0 upstream declaration; distro package carries canonical notices | Standard unprivileged mode; comprehensive observations are experimental and explicit-authorized; coverage loss documented | Optional, partial |
+| Grype | Vulnerability matching of package/component inventories; Debian package available (`grype`) in checked SID index | Apache-2.0 upstream declaration; no binary bundled | No root requirement; DB freshness/integrity gate; workers quota-bound | Optional; integration needs fresh final positive test |
+| AIDE | Filesystem integrity checking; Debian package available (`aide`) | GPL-2.0-or-later upstream declaration | Baseline and protected path access require explicit admin setup; do not imply baseline provisioning | Optional, partial |
+| ClamAV | Selected file-content malware scanning; Debian package available (`clamav`) | GPL-2.0 upstream declaration | Separate restricted selected-path worker; no auto remediation | Optional; compatibility matrix incomplete |
+| Gitleaks | Secret-pattern scan of explicitly selected repos; Debian package available (`gitleaks`) | MIT upstream declaration | Repository-specific restricted worker; no external credential validation | Optional; integration matrix incomplete |
+| YARA-X | Targeted rule-based file scanning | BSD-3-Clause upstream declaration; no package candidate found in checked SID index | User-selected targets; non-root by default | Unsupported as Debian dependency; optional external manual setup not included |
+| osquery | Structured one-shot host observations | Apache-2.0 upstream declaration; no package candidate found in checked SID index | Approved one-shot query scope; no daemon by default | Unsupported as Debian dependency; integration partial |
+| quota tools/kernel | Required filesystem enforcement for worker storage | Distro-managed; availability varies by filesystem/kernel/configuration | Workers refuse to launch unless hard byte and inode quotas are verified; package never configures them | Strong prerequisite; administrator setup documented |
+| SSH, firewall, Fail2ban, unattended upgrades | Existing host facilities integrated by defensive checks | Distro-managed packages | Optional observations and explicit hardening plans; never configured at install time | Optional |
+
+Debian alternatives include [Lynis](https://packages.debian.org/sid/lynis), [debsecan](https://packages.debian.org/sid/debsecan), [debsums](https://packages.debian.org/sid/debsums), and specialist packages such as [AIDE](https://packages.debian.org/sid/aide), [ClamAV](https://packages.debian.org/sid/clamav), and [Gitleaks](https://packages.debian.org/sid/gitleaks). VPSFortify's proposed distinction is bounded transaction/recovery orchestration and combined reporting, not superior detection or replacement for these packages. The exact dependency and package set must be refreshed before each upload.

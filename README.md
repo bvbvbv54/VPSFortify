@@ -196,4 +196,4 @@ The [limitations](docs/LIMITATIONS.md) distinguish unsupported features from ver
 ---
 
 MIT licensed. Third-party engines retain their own licenses and are credited in
-[the scanner inventory](docs/SCANNERS.md). Built for inspectable changes and recoverable operations.
+[the scanner inventory](docs/SCANNERS.md) and [third-party notices](THIRD_PARTY_NOTICES.md). Built for inspectable changes and recoverable operations.

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+case "$1" in
+    remove|upgrade|deconfigure)
+        python3 -I -S /usr/share/vpsfortify/scripts/package_guard.py
+        ;;
+esac
+#DEBHELPER#
+exit 0

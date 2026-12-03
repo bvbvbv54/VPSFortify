@@ -1,0 +1,28 @@
+Source: vpsfortify
+Section: admin
+Priority: optional
+Maintainer: Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>
+Build-Depends: debhelper-compat (= 13), dh-python, python3 (>= 3.10), shellcheck, shfmt, python3-pil, fonts-dejavu-core
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+X-Python3-Version: >= 3.10
+Homepage: https://github.com/bvbvbv54/VPSFortify
+Vcs-Git: https://github.com/bvbvbv54/VPSFortify.git -b packaging/debian
+Vcs-Browser: https://github.com/bvbvbv54/VPSFortify/tree/packaging/debian
+Testsuite: autopkgtest
+
+Package: vpsfortify
+Architecture: all
+Depends: ${misc:Depends}, ${python3:Depends}, bash (>= 5.1), iproute2, procps, systemd, passwd
+Recommends: openssh-client, ca-certificates
+Suggests: openssh-server, nftables, fail2ban, unattended-upgrades, sudo, quota, curl, lynis, aide, clamav, gitleaks, grype
+Description: transactional Linux host assessment and experimental hardening
+ VPSFortify provides read-only host assessment, configuration previews and
+ administrator-authorized configuration transactions with protected backups,
+ health checks and independent timed rollback. Access-sensitive changes require
+ confirmation through a fresh administrative SSH connection.
+ .
+ Optional scanner jobs use separate identities, fixed systemd policies and
+ enforced storage quotas. Installing this package does not create accounts,
+ apply hardening, start scans or enable scheduled jobs. This is an experimental
+ alpha; autonomous remediation and some scanner integrations are unsupported.

@@ -1,0 +1,8 @@
+Description: Distribution paths, controlled scanner lifecycle and packaging documentation
+ Keep the upstream alpha maturity while enabling distribution-managed installation.
+ Trusted code uses an additional fixed /usr/share location; executable downloads
+ are disabled in the packaged installation. Include the source/preparation records
+ needed for independent review and regenerating documentation with a free font.
+Author: Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>
+Forwarded: no
+Last-Update: 2026-12-03

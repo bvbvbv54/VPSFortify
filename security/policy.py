@@ -5,7 +5,8 @@ from pathlib import Path
 import re
 import stat
 
-ROOT = Path('/usr/local/lib/vpsfortify')
+_PACKAGED_ROOT = Path('/usr/share/vpsfortify')
+ROOT = _PACKAGED_ROOT if Path(__file__).resolve().parent.parent == _PACKAGED_ROOT else Path('/usr/local/lib/vpsfortify')
 POLICY = Path('/etc/vpsfortify/autonomous.json')
 STATE = Path('/var/lib/vpsfortify-workers')
 SANDBOXES = Path('/var/lib/vpsfortify-sandboxes')

@@ -19,3 +19,5 @@ These are rendered terminal captures, not photographs or native desktop pixel sc
 
 ![Report capture](report.png)
 ![Backup-management capture](rollback.png)
+
+Rendering source and the free-font/AI-artwork provenance are recorded in [RIGHTS.md](RIGHTS.md).

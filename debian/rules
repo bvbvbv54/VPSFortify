@@ -1,0 +1,34 @@
+#!/usr/bin/make -f
+export PYTHONDONTWRITEBYTECODE=1
+
+%:
+	dh $@ --with python3
+
+override_dh_auto_build:
+	:
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(MAKE) check
+endif
+
+override_dh_auto_clean:
+	find . -type d -name __pycache__ -prune -exec rm -rf {} +
+
+override_dh_auto_install:
+	:
+
+override_dh_python3:
+	dh_python3 /usr/share/vpsfortify
+
+override_dh_fixperms:
+	dh_fixperms
+	chmod 0755 debian/vpsfortify/usr/share/vpsfortify/bin/vpsfortify
+	find debian/vpsfortify/usr/share/vpsfortify -type f -name "*.sh" -exec chmod 0755 {} +
+
+override_dh_installdocs:
+	dh_installdocs
+	python3 docs/assets/render.py --output debian/vpsfortify/usr/share/doc/vpsfortify/docs/assets
+
+override_dh_install:
+	dh_install -X__pycache__ -X.pyc -X.pyo

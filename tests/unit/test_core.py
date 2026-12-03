@@ -106,7 +106,10 @@ class CLI(unittest.TestCase):
         result = self.cli('audit', '--format', 'json', '--quiet')
         self.assertIn(result.returncode, (0, 2, 3), result.stderr)
         findings = json.loads(result.stdout)['findings']
-        self.assertGreater(len(findings), 25)
+        self.assertTrue({'ssh', 'firewall', 'updates', 'backups', 'monitoring'}.issubset({f['category'] for f in findings}))
+        for finding in findings:
+            self.assertTrue({'id', 'category', 'risk', 'result', 'verification', 'limitations'}.issubset(finding))
+            self.assertIn(finding['result'], ('PASS', 'FAIL', 'WARN', 'UNKNOWN', 'SKIP', 'UNSUPPORTED'))
         self.assertNotIn('command not found', result.stderr)
 
 

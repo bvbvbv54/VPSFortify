@@ -13,7 +13,7 @@ import time
 
 if os.geteuid() != 0 or not Path('/vpsfortify-disposable').is_file():
     raise SystemExit('marked disposable guest required')
-ROOT = Path('/usr/local/lib/vpsfortify')
+ROOT = Path('/usr/share/vpsfortify') if Path('/usr/share/vpsfortify').is_dir() else Path('/usr/local/lib/vpsfortify')
 sys.path.insert(0, str(ROOT / 'scanning'))
 from adapters import lynis_coverage
 

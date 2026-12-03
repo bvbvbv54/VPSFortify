@@ -1,0 +1,8 @@
+vpsfortify (0.1.0~alpha.1-1) UNRELEASED; urgency=medium
+
+  * Initial packaging preparation; no ITP has been filed or assigned.
+  * Install architecture-independent trusted code under /usr/share/vpsfortify.
+  * Leave account, quota, scan and hardening setup administrator-owned.
+  * Disable upstream executable downloads in the packaged installation.
+
+ -- Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>  Thu, 03 Dec 2026 12:00:00 +0100

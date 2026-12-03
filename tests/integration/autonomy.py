@@ -17,7 +17,7 @@ import sys
 
 if os.geteuid() != 0 or not Path('/vpsfortify-disposable').is_file() or not Path('/run/systemd/system').is_dir():
     raise SystemExit('marked disposable systemd guest required')
-ROOT = Path('/usr/local/lib/vpsfortify')
+ROOT = Path('/usr/share/vpsfortify') if Path('/usr/share/vpsfortify').is_dir() else Path('/usr/local/lib/vpsfortify')
 sys.path.insert(0, str(ROOT / 'security'))
 from policy import ACCOUNTS, POLICY, STATE
 
