@@ -25,10 +25,11 @@ ITP: [insert verified Debian bug number and URL]
 Mentors package: [insert uploaded package page]
 Source package: [insert signed .dsc URL]
 
-The package builds one architecture-independent binary package. The alpha
-combines read-only host assessment with explicit hardening plans and bounded
-configuration recovery. It complements Debian's specialist scanners and
-does not automatically remediate findings. Installation does not apply
+The package is architecture-dependent (linux-any) because the runtime relies
+on Linux and systemd. AMD64 has been validated; ARM64 remains unverified. The
+alpha combines read-only host assessment with explicit hardening plans and
+bounded configuration recovery. It complements Debian's specialist scanners
+and does not automatically remediate findings. Installation does not apply
 host hardening or start scans.
 
 Build and validation:
@@ -38,7 +39,8 @@ Build and validation:
 
 Known limitations: experimental alpha; some scanner integrations are partial
 or unavailable; worker scans require administrator-prepared filesystem
-quotas; full real-VPS deployment testing is outstanding.
+quotas. Systemd and kernel-dependent behavior has been tested in disposable
+VMs; no production-host tests have been performed.
 
 I intend to maintain security fixes, Debian compatibility, dependency updates,
 and upstream release coordination. Please review the package and advise on
