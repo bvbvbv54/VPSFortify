@@ -34,7 +34,7 @@ jobs:
       - name: Install Debian packaging and test tools
         run: |
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y build-essential debhelper dh-python devscripts dpkg-dev sbuild schroot autopkgtest reprotest diffoscope shellcheck shfmt debootstrap debian-archive-keyring python3-apt python3-debian python3-distro-info eatmydata lsof
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y build-essential debhelper dh-python devscripts dpkg-dev sbuild schroot autopkgtest reprotest diffoscope shellcheck shfmt debootstrap debian-archive-keyring python3-apt python3-debian python3-distro-info eatmydata lsof qemu-system-x86 qemu-utils cloud-image-utils openssh-client acl
       - name: Prepare a signed Debian unstable build chroot
         run: |
           sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg sid /srv/sid-amd64-sbuild https://deb.debian.org/debian
@@ -123,6 +123,15 @@ jobs:
               DEBIAN_FRONTEND=noninteractive apt-get purge -y vpsfortify
               if dpkg-query -s vpsfortify >/dev/null 2>&1; then exit 1; fi
             ' 2>&1 | tee "$LOG_DIR/piuparts-lifecycle.log"
+      - name: Test the packaged CLI and lifecycle in a disposable Ubuntu VM
+        env:
+          VM_PACKAGE_ONLY: '1'
+          VM_MEMORY: '1024'
+          VM_CPUS: '1'
+        run: |
+          DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
+          BUILD_ARCH="$(dpkg --print-architecture)"
+          VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" bash tests/integration/vm.sh
       - name: Collect unsigned review artifacts
         if: always()
         shell: bash
