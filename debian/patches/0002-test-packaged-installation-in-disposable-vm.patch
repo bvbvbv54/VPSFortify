@@ -9,7 +9,7 @@ diff --git a/tests/integration/vm.sh b/tests/integration/vm.sh
 index dd75ef0..535bac9 100755
 --- a/tests/integration/vm.sh
 +++ b/tests/integration/vm.sh
-@@ -99,0 +100,63 @@ printf 'PASS: disposable Ubuntu VM booted and cloud-init completed\n'
+@@ -99,0 +100,66 @@ printf 'PASS: disposable Ubuntu VM booted and cloud-init completed\n'
 +if [[ ${VM_PACKAGE_ONLY:-0} == 1 ]]; then
 +    [[ -f ${VM_DEB_PATH:-} ]] || {
 +        printf 'VM_DEB_PATH must identify the package built for this run\n' >&2
