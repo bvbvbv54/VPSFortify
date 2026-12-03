@@ -21,7 +21,7 @@ for directory in allowed:
     files.extend(p for p in (ROOT / directory).rglob('*') if p.is_file()
                  and '__pycache__' not in p.parts and p.suffix not in ('.pyc', '.pyo'))
 files.extend(ROOT / f for f in ('README.md', 'SECURITY.md', 'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md',
-                               'CHANGELOG.md', 'LICENSE', 'Makefile', 'VERSION'))
+                               'CHANGELOG.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'Makefile', 'VERSION'))
 files = sorted(set(files), key=lambda p: p.relative_to(ROOT).as_posix())
 
 
