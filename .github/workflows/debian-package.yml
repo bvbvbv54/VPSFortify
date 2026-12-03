@@ -81,7 +81,7 @@ jobs:
             ' 2>&1 | tee "$LOG_DIR/lintian.log"
           REPRO_DIR="$RUNNER_TEMP/vpsfortify-reprotest"
           mkdir -p "$REPRO_DIR"
-          sudo -u "$USER" -H reprotest --variations=build_path,environment "$SOURCE_DSC" -- sbuild --build-dir="$REPRO_DIR" --chroot=sid-amd64-sbuild --dist=sid --no-run-lintian 2>&1 | tee "$LOG_DIR/reprotest.log"
+          sudo -u "$USER" -H reprotest --variations=build_path,environment "$SOURCE_DSC" -- schroot sid-amd64-sbuild 2>&1 | tee "$LOG_DIR/reprotest.log"
       - name: Run the read-only autopkgtest in disposable SID schroot
         shell: bash
         run: |
