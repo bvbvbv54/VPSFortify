@@ -33,6 +33,11 @@ def run(args, good=True):
             journal = subprocess.run(['/usr/bin/journalctl', '-u', unit, '-n', '60', '--no-pager'],
                                      env=ENV, capture_output=True, text=True, timeout=30)
             detail = status.stdout + status.stderr + journal.stdout + journal.stderr
+            job_id = unit.removeprefix('vpsfortify-job-').removesuffix('.service')
+            for account in ACCOUNTS.values():
+                report = STATE / account / (job_id + '.json')
+                if report.is_file():
+                    detail += '\n' + report.read_text()[:6000]
         raise AssertionError((args, p.returncode, p.stdout[-1000:], p.stderr[-2000:], detail[-6000:]))
     return p
 
