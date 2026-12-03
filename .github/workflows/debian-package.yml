@@ -67,6 +67,21 @@ jobs:
           sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=sid-amd64-sbuild --dist=sid --no-run-lintian "$SOURCE_DSC" 2>&1 | tee "$LOG_DIR/sbuild.log"
           test -s "$BUILD_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
           test -s "$BUILD_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.changes"
+      - name: Build and smoke-test on current Debian stable (Trixie)
+        shell: bash
+        run: |
+          LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
+          DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
+          BUILD_ARCH="$(dpkg --print-architecture)"
+          SOURCE_DSC="$RUNNER_TEMP/vpsfortify_${DEB_VERSION}.dsc"
+          BUILD_DIR="$RUNNER_TEMP/vpsfortify-trixie-sbuild"
+          sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg trixie /srv/trixie-amd64-sbuild https://deb.debian.org/debian
+          sudo sbuild-adduser "$USER"
+          sudo schroot -c trixie-amd64-sbuild --directory=/ -- apt-get update
+          mkdir -p "$BUILD_DIR"
+          sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=trixie-amd64-sbuild --dist=trixie --no-run-lintian "$SOURCE_DSC" 2>&1 | tee "$LOG_DIR/sbuild-trixie.log"
+          test -s "$BUILD_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
+          sudo DEBIAN_FRONTEND=noninteractive autopkgtest --test-name=smoke "$SOURCE_DSC" -- schroot trixie-amd64-sbuild 2>&1 | tee "$LOG_DIR/autopkgtest-trixie-smoke.log"
       - name: Check source package and package metadata
         shell: bash
         run: |
@@ -144,6 +159,15 @@ jobs:
             for build_log in "$RUNNER_TEMP"/vpsfortify-sbuild/*.build; do
               [ -f "$build_log" ] || continue
               log_name="$(basename "$build_log" | tr ':' '-')"
+              cp --update=none "$build_log" "build/debian-review/logs/$log_name"
+            done
+          fi
+          if [ -d "$RUNNER_TEMP/vpsfortify-trixie-sbuild" ]; then
+            mkdir -p build/debian-review/trixie
+            cp --update=none "$RUNNER_TEMP"/vpsfortify-trixie-sbuild/*.deb build/debian-review/trixie/ 2>/dev/null || true
+            for build_log in "$RUNNER_TEMP"/vpsfortify-trixie-sbuild/*.build; do
+              [ -f "$build_log" ] || continue
+              log_name="trixie_$(basename "$build_log" | tr ':' '-')"
               cp --update=none "$build_log" "build/debian-review/logs/$log_name"
             done
           fi
