@@ -6,6 +6,7 @@ vpsfortify (0.1.0~alpha.2-1) unstable; urgency=medium
   * Leave account, quota, scan and hardening setup administrator-owned.
   * Disable upstream executable downloads in the packaged installation.
   * Add a Debian patch for the distribution-managed filesystem layout.
+  * Refuse package lifecycle operations while protected state is pending.
   * Build for Linux architectures because runtime dependencies include systemd.
 
  -- Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>  Thu, 03 Dec 2026 22:06:51 +0100
