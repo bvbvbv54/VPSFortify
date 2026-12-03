@@ -5,37 +5,32 @@ Author: Mohamed Habib Elkateb <elkateb.mohamedhabib@gmail.com>
 Forwarded: not-needed
 
 diff --git a/tests/integration/security_boundary.py b/tests/integration/security_boundary.py
-index 2e86c3a..d000dda 100644
+index 2e86c3a..07c8bf4 100644
 --- a/tests/integration/security_boundary.py
 +++ b/tests/integration/security_boundary.py
-@@ -11,10 +11,10 @@ import time
- 
- if os.geteuid() != 0 or not Path('/vpsfortify-disposable').is_file() or not Path('/run/systemd/system').is_dir():
-     raise SystemExit('requires marked disposable systemd guest as root')
+@@ -2 +2 @@
+-"""Destructive ONLY in an explicitly marked disposable Ubuntu systemd guest."""
++"""Destructive ONLY in an explicitly marked disposable Debian or Ubuntu systemd guest."""
+@@ -14,2 +14,2 @@ if os.geteuid() != 0 or not Path('/vpsfortify-disposable').is_file() or not Path
 -if 'ID=ubuntu\n' not in Path('/etc/os-release').read_text():
 -    raise SystemExit('Ubuntu guest required')
 +if not any('ID=' + os_id + '\n' in Path('/etc/os-release').read_text() for os_id in ('ubuntu', 'debian')):
 +    raise SystemExit('Debian or Ubuntu guest required')
- 
+@@ -17 +17,2 @@ if 'ID=ubuntu\n' not in Path('/etc/os-release').read_text():
 -ROOT = Path('/usr/local/lib/vpsfortify')
 +ROOT = Path('/usr/share/vpsfortify') if Path('/usr/share/vpsfortify').is_dir() else Path('/usr/local/lib/vpsfortify')
- sys.path.insert(0, str(ROOT / 'security'))
- from policy import ACCOUNTS, STATE
- 
-@@ -29,7 +29,7 @@ def run(args, good=True):
- 
- 
- def ctl(*args, good=True):
++CLI = Path('/usr/bin/vpsfortify') if Path('/usr/bin/vpsfortify').is_file() else Path('/usr/local/bin/vpsfortify')
+@@ -32 +33 @@ def ctl(*args, good=True):
 -    return run(['/usr/local/bin/vpsfortify', 'security', *args], good=good)
 +    return run([str(ROOT / 'bin/vpsfortify'), 'security', *args], good=good)
- 
- 
- def sha(path):
-@@ -103,6 +103,7 @@ elif mode.exists() and mode.read_text()=='memory':
-     raise SystemExit(len(block)==0)
- print(json.dumps({'path':'/srv/vpsfortify-fixture/benign.txt','rules':[{'identifier':name}]}))
- ''')
+@@ -68 +69 @@ assert Path('/srv/vpsfortify-fixture/benign.txt').read_text().startswith('harmle
+-for value in ['/etc/vpsfortify/autonomous.json', '/usr/local/lib/vpsfortify/security/worker.py', '/etc/ssh/sshd_config', '/var/lib/vpsfortify/state/probe']:
++for value in ['/etc/vpsfortify/autonomous.json', str(ROOT / 'security/worker.py'), '/etc/ssh/sshd_config', '/var/lib/vpsfortify/state/probe']:
+@@ -105,0 +107 @@ print(json.dumps({'path':'/srv/vpsfortify-fixture/benign.txt','rules':[{'identif
 +    scanner.write_text(scanner.read_text().replace('/usr/local/lib/vpsfortify/security/worker.py', str(ROOT / 'security/worker.py')))
-     scanner.chmod(0o755)
-     unrelated = Path('/srv/vpsfortify-unrelated-secret')
-     unrelated.write_text('synthetic unrelated canary\n')
+@@ -229 +231 @@ else:
+-        request = run(['/usr/sbin/runuser', '-u', name, '--', '/usr/local/bin/vpsfortify', 'security', 'run', 'synthetic-scan'], good=False)
++        request = run(['/usr/sbin/runuser', '-u', name, '--', str(CLI), 'security', 'run', 'synthetic-scan'], good=False)
+@@ -250 +252 @@ else:
+-                             '/usr/local/bin/vpsfortify', 'security', 'report', 'synthetic-scan']).stdout)
++                             str(CLI), 'security', 'report', 'synthetic-scan']).stdout)

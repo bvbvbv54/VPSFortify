@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Destructive ONLY in an explicitly marked disposable Ubuntu systemd guest."""
+"""Destructive ONLY in an explicitly marked disposable Debian or Ubuntu systemd guest."""
 import hashlib
 import json
 import os
