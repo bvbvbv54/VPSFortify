@@ -150,7 +150,7 @@ trap 'rm -rf -- "$WORK"' EXIT
 case $COMMAND in
     menu)
         [[ $NONINTERACTIVE == 0 && -t 0 && -t 1 ]] || {
-            help_text "$COMMAND" "$SUBCOMMAND"
+            help_text
             exit 0
         }
         tui_main

@@ -8,7 +8,7 @@ sudo apt-get update
 sudo apt-get install --no-install-recommends git bash python3 openssh-client procps iproute2 ca-certificates
 git clone https://github.com/bvbvbv54/VPSFortify.git
 cd VPSFortify
-git checkout v0.1.0-alpha.1
+git checkout v0.1.0-alpha.2
 sudo bash scripts/install.sh
 vpsfortify --version
 vpsfortify audit --module ssh,firewall --no-color
