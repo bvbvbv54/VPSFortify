@@ -25,3 +25,5 @@ Verify the server's current configuration requirements before using this templat
 ## Sponsor expectations and collaboration
 
 A sponsor reviews the actual source and may request changes before uploading. This does not grant acceptance; a new source package remains subject to NEW review. Review public Debian packaging teams only after reading their current participation and scope. The [Debian Security Team](https://wiki.debian.org/Teams/pkg-security) is a possible place to investigate, not an assumed sponsor or endorser. Do not mass-message maintainers. Use a properly filed RFS and relevant public team process; state that the package is alpha and disclose its test gaps.
+
+`debian/salsa-ci.yml` points to the official Salsa CI Debian recipe. No Salsa project has been created or configured. If the owner later chooses Salsa for packaging collaboration, create the repository under the appropriate account/team and select `debian/salsa-ci.yml` in that project's CI/CD settings. The recipe itself and any upstream changes remain subject to Salsa's current CI policy.

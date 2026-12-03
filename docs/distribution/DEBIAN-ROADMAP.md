@@ -7,8 +7,8 @@ Status reviewed 2026-12-03. VPSFortify is an experimental alpha; there is no Deb
 | Milestone | Status | Evidence / next action |
 |---|---|---|
 | M1 Policy audit | PARTIAL | Initial matrix is in `POLICY-COMPLIANCE.md`; independent maintainer review and lifecycle/reproducibility gaps remain. |
-| M2 Source package builds | PASS (local disposable Debian unstable) | Version `0.1.0~alpha.1-1` source and binary builds succeeded; final packaging edits must be rebuilt before sharing. |
-| M3 Packaging/security tests | PARTIAL | sbuild build and upstream 61-test suite passed. Installed package lifecycle, piuparts, full autopkgtest and reproducibility gates remain. |
+| M2 Source package builds | PARTIAL | `dpkg-buildpackage -S -us -uc` built the alpha.2 source package after the changelog/CI edits; later compliance-document corrections have not been rebuilt. The earlier binary sbuild passed in a clean SID chroot, but the exact current source must be rebuilt. |
+| M3 Packaging/security tests | PARTIAL | 74-test sbuild, autopkgtest smoke, manual upgrade/removal-guard lifecycle, piuparts and adequate passed. Machine-isolated package boundary autopkgtest and reprotest/diffoscope remain. |
 | M4 ITP ready | PARTIAL | Draft only. Recheck WNPP and obtain owner approval before filing. |
 | M5 ITP registered | NOT STARTED | No bug number exists. |
 | M6 Mentors source upload | BLOCKED | Requires owner Debian/Mentors account, valid OpenPGP key and signed upload; current build is unsigned. |
@@ -23,8 +23,8 @@ Status reviewed 2026-12-03. VPSFortify is an experimental alpha; there is no Deb
 
 1. Complete Debian-only package lifecycle testing on a fresh disposable unstable VM and build in a clean chroot.
 2. Resolve or justify every Lintian warning; retain evidence for any necessary direct dpkg database reads.
-3. Obtain independent review of the restrictive removal guard, scanner quotas, and current incomplete scanner support.
-4. Finish reproducibility, package dependency, copyright, and release evidence; make all logs reproducible without private infrastructure.
+3. Obtain independent review of the restrictive removal guard, scanner quotas, dpkg interface warnings, and current incomplete scanner support.
+4. Finish reproducibility, final Lintian, package dependency, copyright, and release evidence; make all logs reproducible without private infrastructure.
 5. Recheck package name, alternatives and WNPP immediately before filing.
 6. Owner reviews and submits `ITP-DRAFT.md`; do not state that filing happened until BTS supplies a real bug number.
 

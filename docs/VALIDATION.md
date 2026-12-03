@@ -17,8 +17,8 @@ gitleaks dir . --redact
 
 | Check | Result |
 |---|---|
-| Ubuntu make check | 61 tests passed; ShellCheck/shfmt/compilation passed |
-| Native Ubuntu runner | Final-source hosted native VM passed fresh SSH confirmation, timed rollback, firewall, Fail2ban fixture, update scheduling, app health rollback and reboot; [run evidence](https://github.com/bvbvbv54/VPSFortify/actions/runs/47134849779) |
+| Ubuntu make check | Alpha.2 `sudo make check`: 74 tests passed; ShellCheck/shfmt/compilation passed |
+| Native Ubuntu runner | Alpha.2 hosted native VM passed fresh SSH confirmation, timed rollback, firewall, Fail2ban fixture, update scheduling, app health rollback and reboot; [run evidence](https://github.com/bvbvbv54/VPSFortify/actions/runs/47184451283) |
 | Security boundary suite | Ten identities, minimal roots, protected observation/capability drop, process/memory/cancellation and stale reports passed with quota preflight |
 | Quota setup | Minimal cloud kernel required quota_v2 from linux-modules-extra; initial setup failure corrected; final fresh guest reached kernel EDQUOT with bounded small files |
 | Installation | Actual clean install and identical repeat passed; explicit accounts/cache quarantine and code removal passed, followed by fresh SSH |
@@ -77,6 +77,8 @@ are in [the capture manifest](assets/captures.json); the recovery view is a menu
 successful-restoration claim. The [source review](development/REFERENCE-REVIEW.md) and
 [feature inventory](development/FEATURE-REVIEW.md) record scope and unresolved work.
 
-Fresh hosted quality and both VM jobs are required for this revision before merge;
-earlier run links above establish the earlier candidate only. Debian packaging is in
-an independent worktree and is not certified by the upstream archive checks.
+Before alpha.2 was merged, hosted [quality checks](https://github.com/bvbvbv54/VPSFortify/actions/runs/47184451351)
+and both isolated [Ubuntu VM jobs](https://github.com/bvbvbv54/VPSFortify/actions/runs/47184451283)
+passed on the exact candidate commit. The alpha.2 tag and experimental GitHub prerelease are
+published. Debian package tests are separate and are recorded in
+[the Debian validation report](distribution/VALIDATION-REPORT.md).

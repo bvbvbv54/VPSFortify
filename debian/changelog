@@ -1,6 +1,7 @@
-vpsfortify (0.1.0~alpha.1-1) UNRELEASED; urgency=medium
+vpsfortify (0.1.0~alpha.2-1) unstable; urgency=medium
 
-  * Initial packaging preparation; no ITP has been filed or assigned.
+  * Prepare Debian packaging for upstream alpha.2; no ITP has been filed or
+    assigned.
   * Install architecture-independent trusted code under /usr/share/vpsfortify.
   * Leave account, quota, scan and hardening setup administrator-owned.
   * Disable upstream executable downloads in the packaged installation.

@@ -1,0 +1,5 @@
+# Official Debian Salsa CI recipe. To enable, place this packaging branch on
+# Salsa and select debian/salsa-ci.yml in the project's CI/CD settings.
+---
+include:
+  - https://salsa.debian.org/salsa-ci-team/pipeline/raw/master/recipes/debian.yml

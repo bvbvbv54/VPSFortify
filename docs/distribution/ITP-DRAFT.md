@@ -14,7 +14,7 @@ I intend to package vpsfortify for Debian.
 
 Package name: vpsfortify
 Upstream author: Mohamed Habib ElKateb
-Upstream version: 0.1.0-alpha.1 (experimental alpha)
+Upstream version: 0.1.0-alpha.2 (experimental alpha)
 Upstream URL: https://github.com/bvbvbv54/VPSFortify
 License: MIT (optional third-party tools are not bundled)
 Languages: Python 3 and Bash

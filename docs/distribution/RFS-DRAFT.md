@@ -4,7 +4,7 @@ Do not file until an ITP exists, source artifacts are rebuilt and signed, packag
 
 ```text
 To: submit@bugs.debian.org
-Subject: RFS: vpsfortify/0.1.0~alpha.1-1 [ITP] -- Linux server security auditing and hardening toolkit
+Subject: RFS: vpsfortify/0.1.0~alpha.2-1 [ITP] -- Linux server security auditing and hardening toolkit
 
 Package: sponsorship-requests
 Severity: wishlist
@@ -14,7 +14,7 @@ Dear mentors,
 I am looking for a sponsor for my package "vpsfortify".
 
  * Package name    : vpsfortify
-   Version         : 0.1.0~alpha.1-1
+   Version         : 0.1.0~alpha.2-1
    Upstream author : Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>
  * URL             : https://github.com/bvbvbv54/VPSFortify
  * License         : MIT (optional scanners are not bundled)
