@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 help_text() {
     local command=${1:-} action=${2:-}
-    printf 'VPSFortify 0.1.0-alpha.1 — Linux host auditing, hardening and recovery\n\n'
+    printf 'VPSFortify 0.1.0-alpha.2 — Linux host auditing, hardening and recovery\n\n'
     case $command in
         audit | verify | status | report)
             printf 'Usage: vpsfortify %s [--module NAME[,NAME]] [--format FORMAT] [--config FILE]\n\n' "$command"

@@ -13,7 +13,7 @@ apply explicitly authorized changes and restore configuration when changes fail.
 SSH and firewall transactions require a fresh administrative connection before commit;
 an independent rollback timer restores unconfirmed changes.
 
-**Experimental alpha (`0.1.0-alpha.1`).** Evaluate in a disposable VM first. Keep provider
+**Experimental alpha (`0.1.0-alpha.2`).** Evaluate in a disposable VM first. Keep provider
 console access available before applying hardening. Review the [limitations](docs/LIMITATIONS.md),
 especially pending transactions, scanner coverage and platform compatibility.
 
@@ -36,7 +36,7 @@ hardening rollback and restricted scanner jobs.
 ```sh
 git clone https://github.com/bvbvbv54/VPSFortify.git
 cd VPSFortify
-git checkout v0.1.0-alpha.1
+git checkout v0.1.0-alpha.2
 sudo bash scripts/install.sh
 vpsfortify --version
 ```

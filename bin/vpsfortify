@@ -48,7 +48,7 @@ case $COMMAND in --help | -h)
     exit 0
     ;;
 --version)
-    printf 'VPSFortify 0.1.0-alpha.1\n'
+    printf 'VPSFortify 0.1.0-alpha.2\n'
     exit 0
     ;;
 esac

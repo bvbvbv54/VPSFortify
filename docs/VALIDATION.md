@@ -62,7 +62,7 @@ identity, filesystem, process/memory/cancellation and removal assertions. The na
 repeated independent SSH confirmation, timed rollback, firewall/application health and
 reboot checks. These are disposable hosted CI guests, not a deployed real-VPS installation.
 
-## Terminal and documentation revision
+## Alpha.2 terminal and documentation revision
 
 The professionalization revision passed `sudo make check` in the disposable Ubuntu
 24.04 guest: 74 tests, no skips, including transaction state, contextual help, safe

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased alpha improvements
+## 0.1.0-alpha.2 — 2026-12-03
 
 - Organize terminal workflows around assessment, preview, hardening, scanners, schedules,
   reporting and recovery. Run menu operations in separate CLI processes.
