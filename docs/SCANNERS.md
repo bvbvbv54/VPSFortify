@@ -27,7 +27,7 @@ sudo vpsfortify security run APPROVED_JOB_ID
 sudo vpsfortify security report APPROVED_JOB_ID
 ```
 
-Use [INSTALLATION-SECURITY.md](assurance/INSTALLATION-SECURITY.md) and
+Use [INSTALLATION-SECURITY.md](INSTALLATION-SECURITY.md) and
 [SCANNER-ISOLATION.md](SCANNER-ISOLATION.md) for policy fields and execution boundaries.
 The sample policy authorizes only public metadata. Root external legacy scan profiles
 are refused. The legacy full/post-breach/private-view orchestration and rule/baseline
@@ -62,8 +62,8 @@ incidental upgrades/removals. Existing shared packages are retained on scanner r
 
 The compatibility ranges, architectures, download asset names, resource floors, and licenses are
 machine-readable in `scanning/registry.json`. The CI suite tests normalization and redaction without
-network access. Supported real-engine installation and execution must be measured in the disposable
-Ubuntu VM documented in [TESTING.md](assurance/TESTING.md); presence in the registry is not a support claim.
+network access. Consult [known limitations](LIMITATIONS.md) before treating registry presence as
+a support claim; installation and execution still depend on the installed engine and host policy.
 
 ## Findings and reports
 

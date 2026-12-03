@@ -39,4 +39,4 @@ Any failed check yields exit 2. Otherwise WARN, UNKNOWN, SKIP or UNSUPPORTED yie
 exit 3. Only a completed set of passing checks yields exit 0. Control coverage is a
 weighted summary of these checks, not a probability of safety. A clean assessment
 cannot restore trust after suspected compromise. See [reporting](REPORTING.md),
-[recovery](ROLLBACK.md) and [the feature inventory](development/FEATURE-REVIEW.md).
+[recovery](ROLLBACK.md) and [known limitations](LIMITATIONS.md).

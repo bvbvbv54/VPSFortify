@@ -46,7 +46,7 @@ jobs:
         run: |
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
           UPSTREAM_VERSION="${DEB_VERSION%-*}"
-          UPSTREAM_TAG="v${UPSTREAM_VERSION//~/-}"
+          UPSTREAM_TAG="v$(printf '%s' "$UPSTREAM_VERSION" | tr '~' '-')"
           git fetch --no-tags origin "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
           test "$(git rev-parse "${UPSTREAM_TAG}^{commit}")" = 53462c81c236d83e4058d1dd73b5fda0bd5823243957b68d33cddc6ad5c7bed1
           git archive --format=tar --prefix="vpsfortify-${UPSTREAM_VERSION}/" "${UPSTREAM_TAG}^{commit}" | xz -T1 -6 > "../vpsfortify_${UPSTREAM_VERSION}.orig.tar.xz"

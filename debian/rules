@@ -28,7 +28,9 @@ override_dh_fixperms:
 
 override_dh_installdocs:
 	dh_installdocs
-	python3 docs/assets/render.py --output debian/vpsfortify/usr/share/doc/vpsfortify/docs/assets
+	for doc in COMPATIBILITY CONFIGURATION HARDENING HOST-ASSESSMENT INSTALLATION-SECURITY LIMITATIONS PRIVILEGE-MODEL REPORTING ROLLBACK SCANNER-ISOLATION SCANNERS SCHEDULING STORAGE TROUBLESHOOTING USAGE; do \
+		install -D -m 0644 "docs/$$doc.md" "debian/vpsfortify/usr/share/doc/vpsfortify/docs/$$doc.md"; \
+	done
 
 override_dh_install:
 	dh_install -X__pycache__ -X.pyc -X.pyo

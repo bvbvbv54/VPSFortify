@@ -9,6 +9,11 @@ executable downloads are disabled in this distribution-managed installation.
 No post-install script creates accounts, enables jobs, remounts storage, applies hardening,
 starts scans or changes SSH/firewall policy. Dedicated account/policy setup remains explicit.
 
+User guides are installed under /usr/share/doc/vpsfortify/docs. Maintainer records,
+comparative reviews and validation evidence remain in the source repository and are not
+installed with the package. Read COMPATIBILITY.md and LIMITATIONS.md before enabling
+administrative changes or scanner jobs.
+
 The pre-removal/upgrade guard only reads trusted bounded administrative metadata. It refuses
 removal or upgrade while generated scanner authority, a managed native monitor executable
 reference, an unresolved transaction or unsafe state needs review. Revoke scanner jobs and
@@ -18,5 +23,4 @@ retained. Removal/purge never deletes administrative reports, account data, poli
 backups. Administrators explicitly archive or remove that retained data after recovery review.
 The package does not delete unrelated accounts or silently change effective security controls.
 
-See docs/distribution/VALIDATION-REPORT.md for actual builds, tool results and blockers.
 No ITP, sponsor, NEW entry or official archive availability is implied by a local .deb.

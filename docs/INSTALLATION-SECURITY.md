@@ -1,5 +1,5 @@
-# Earlier engineering record
+# Installation security
 
-See [installation security](assurance/INSTALLATION-SECURITY.md).
-Current release behavior and evidence are in [VALIDATION.md](VALIDATION.md) and
-[LIMITATIONS.md](LIMITATIONS.md).
+Installation does not create service identities, authorize scanner jobs or change host
+configuration. Review [the privilege model](PRIVILEGE-MODEL.md) and
+[known limitations](LIMITATIONS.md) before opting into administrative operations.

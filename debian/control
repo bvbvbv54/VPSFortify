@@ -2,7 +2,7 @@ Source: vpsfortify
 Section: admin
 Priority: optional
 Maintainer: Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>
-Build-Depends: debhelper-compat (= 13), dh-python, python3 (>= 3.10), shellcheck, shfmt, python3-pil, fonts-dejavu-core
+Build-Depends: debhelper-compat (= 13), dh-python, python3 (>= 3.10), shellcheck, shfmt
 Standards-Version: 4.7.4
 Rules-Requires-Root: no
 X-Python3-Version: >= 3.10

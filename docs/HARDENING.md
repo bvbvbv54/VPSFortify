@@ -1,8 +1,8 @@
 # Hardening and access safety
 
 Begin with `vpsfortify audit`, then `vpsfortify plan`. Review each selected module and
-configuration value before any root invocation. Evaluation support is limited to the
-Ubuntu 24.04 configurations exercised in [VALIDATION.md](VALIDATION.md).
+configuration value before any root invocation. Review the supported systems in
+[COMPATIBILITY.md](COMPATIBILITY.md) and the known limitations in [LIMITATIONS.md](LIMITATIONS.md).
 
 Native modules: ssh, users, firewall, fail2ban, updates, exposure, sandboxing, secrets,
 tls, integrity, recovery, backups and monitoring. Assessment-only modules refuse mutation.
