@@ -15,7 +15,7 @@ if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-z0-9.]+)?', version):
     raise SystemExit('Invalid release version')
 name = 'vpsfortify-' + version
 allowed = ('bin', 'core', 'adapters', 'modules', 'profiles', 'reporting', 'tui', 'scripts',
-           'scanning', 'security', 'tests', 'docs', 'examples', '.github')
+           'scanning', 'security', 'tests', 'docs', 'examples', '.github', 'man', 'completions')
 files = []
 for directory in allowed:
     files.extend(p for p in (ROOT / directory).rglob('*') if p.is_file()

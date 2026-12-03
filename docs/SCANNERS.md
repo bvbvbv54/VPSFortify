@@ -4,6 +4,17 @@ The native audit remains read-only by default. External collection and parsing u
 separate identities and root-owned, administrator-approved policy jobs. Scans never
 install packages, refresh databases, remediate findings, quarantine files or upload data.
 
+## Inventory
+
+`scanner list` and `scanner health` default to JSON for compatibility. Add
+`--format terminal` for a compact registry. Inventory does not execute scanner code.
+An installed binary can be `installed-unverified`; versions come from release or installer
+metadata, labeled by source. Missing access to a private receipt does not imply absence.
+Purpose, modes, architecture/version range, privilege boundary and resource floors are
+included. Policy status, database freshness and last run remain `not-inspected` here;
+use `security show` and the authorized `security report JOB` path. These unknowns must
+not be interpreted as enabled jobs or clean results.
+
 ## Supported execution interface
 
 ```sh
@@ -16,7 +27,7 @@ sudo vpsfortify security run APPROVED_JOB_ID
 sudo vpsfortify security report APPROVED_JOB_ID
 ```
 
-Use [INSTALLATION-SECURITY.md](INSTALLATION-SECURITY.md) and
+Use [INSTALLATION-SECURITY.md](assurance/INSTALLATION-SECURITY.md) and
 [SCANNER-ISOLATION.md](SCANNER-ISOLATION.md) for policy fields and execution boundaries.
 The sample policy authorizes only public metadata. Root external legacy scan profiles
 are refused. The legacy full/post-breach/private-view orchestration and rule/baseline
@@ -52,7 +63,7 @@ incidental upgrades/removals. Existing shared packages are retained on scanner r
 The compatibility ranges, architectures, download asset names, resource floors, and licenses are
 machine-readable in `scanning/registry.json`. The CI suite tests normalization and redaction without
 network access. Supported real-engine installation and execution must be measured in the disposable
-Ubuntu VM documented in [TESTING.md](TESTING.md); presence in the registry is not a support claim.
+Ubuntu VM documented in [TESTING.md](assurance/TESTING.md); presence in the registry is not a support claim.
 
 ## Findings and reports
 

@@ -1,6 +1,6 @@
-.TH VPSFORTIFY 1 "2026-12-03" "VPSFortify 0.1.0-alpha.1" "User Commands"
+.TH VPSFORTIFY 1 "2026-12-03" "VPSFortify 0.1.0-alpha.2" "User Commands"
 .SH NAME
-vpsfortify \- transactional Linux host assessment and experimental hardening
+vpsfortify \- Linux host auditing, hardening and recovery
 .SH SYNOPSIS
 .B vpsfortify
 .RI [ command ] " " [ options ]
@@ -92,8 +92,8 @@ Avoid interactive menu entry.
 Display command help or upstream version.
 .SH FILES
 .TP
-.I /usr/share/vpsfortify
-Trusted architecture-independent application code.
+.I /usr/local/lib/vpsfortify or /usr/share/vpsfortify
+Trusted application code (source installation or distribution packaging).
 .TP
 .I /etc/vpsfortify
 Administrator-approved policy and account/unit ownership records; not created on install.
@@ -124,6 +124,17 @@ purging package files does not erase administrator-generated backups, reports or
 .BR systemctl (1),
 .BR quota (1)
 .PP
-Detailed operating guides and limitations are in /usr/share/doc/vpsfortify/docs.
+Source-install documentation ships in the source archive; distribution documentation
+is under /usr/share/doc/vpsfortify/docs.
+.PP
+Source installs include man/vpsfortify.1 and completions/vpsfortify.bash below
+/usr/local/lib/vpsfortify. Native help is contextual: vpsfortify COMMAND --help.
+.PP
+Configuration precedence: defaults, selected profile, explicit configuration file,
+then the command-line module override. No current-directory configuration is loaded.
+Inventory list and health default to JSON; use --format terminal for text. Inventory
+does not execute engines or establish policy enablement, data freshness or last run.
+Monitor baseline and disable require --approve. Native SKIP results are incomplete.
+Scanner/security usage errors return 2. Use --verbose for per-check diagnostics.
 .SH AUTHOR
-Mohamed Habib Elkateb. The original upstream MIT copyright notice is retained.
+Mohamed Habib ElKateb. The original upstream MIT copyright notice is retained.

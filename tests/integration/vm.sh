@@ -97,7 +97,7 @@ done
     exit 1
 }
 printf 'PASS: disposable Ubuntu VM booted and cloud-init completed\n'
-tar --exclude=__pycache__ -czf "$VM_DIR/source.tgz" bin core adapters modules profiles reporting tui scripts scanning security tests examples docs Makefile VERSION
+tar --exclude=__pycache__ -czf "$VM_DIR/source.tgz" bin core adapters modules profiles reporting tui scripts scanning security tests examples docs man completions Makefile VERSION
 base64 -w0 "$VM_DIR/source.tgz" | "${SSH[@]}" 'base64 -d | sudo tar -xz -C /opt'
 "${SSH[@]}" 'sudo mkdir -m 700 /root/vpsfortify-install-env && printf "open(\"/root/vpsfortify-install-env/executed\", \"w\").write(\"synthetic environment fixture\")\n" | sudo tee /root/vpsfortify-install-env/sitecustomize.py >/dev/null && sudo env PYTHONPATH=/root/vpsfortify-install-env bash /opt/scripts/install.sh && sudo test ! -e /root/vpsfortify-install-env/executed'
 "${SSH[@]}" 'sudo bash /opt/scripts/install.sh && vpsfortify --version'

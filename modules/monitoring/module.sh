@@ -51,6 +51,7 @@ monitoring_rollback() {
 monitor_command() {
     case ${1:-status} in
         baseline)
+            [[ $APPROVE == yes ]] || die 'Baseline creation requires --approve after independent trust review'
             lock_state
             "$PYTHON" -I -S "$ROOT/modules/monitoring/snapshot.py" snapshot >"$WORK/baseline.json"
             "$PYTHON" -I -S - "$WORK/baseline.json" "$ROOT" <<'PY'
@@ -67,6 +68,7 @@ PY
             harden_run
             ;;
         disable)
+            [[ $APPROVE == yes ]] || die 'Disabling monitoring requires --approve'
             lock_state
             systemctl disable --now vpsfortify-monitor.timer
             ;;
