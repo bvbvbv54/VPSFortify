@@ -1,5 +1,10 @@
 # Implementation and validation status
 
+Current integrated security evidence and release blockers are recorded in
+[SECURITY-ASSURANCE.md](SECURITY-ASSURANCE.md) and
+[SECURITY-TESTING.md](SECURITY-TESTING.md). The inventory below retains the original
+hardening scope; passing one Ubuntu guest does not establish the full platform matrix.
+
 This is a development implementation, not a production-ready release. No distribution is labeled
 fully supported before VM integration, independent-login and reboot tests pass. Recognition of an OS
 is separate from tested support.
@@ -10,8 +15,8 @@ is separate from tested support.
 | TUI | Arrow navigation, optional whiptail, plain terminal fallback, module checklists, input, real per-module completion | Dedicated screen-reader/TTY integration and expandable log viewer |
 | State | Root-only write-ahead JSON, byte/hash/mode/owner backups, atomic writes, flock, run list, run rollback | Module-only rollback, age-encrypted export, boot recovery, partial rollback failure injection |
 | SSH audit | Effective policy, syntax, current context, key fingerprints/duplicates and path metadata | Exhaustive Match expansion, custom key providers/CA, complete cloud-init and listener correlation |
-| SSH apply | Prepend managed Include, safe conventional-service reload, timed rollback, separate-connection commit | Port migration and socket activation explicitly refused; independent-login VM suite pending |
-| Identities | UID0/group/key inventory | Scoped maintenance-account generator and privilege negative tests |
+| SSH apply | Prepend managed Include, safe conventional-service reload, timed rollback, separate-connection commit | Port migration and socket activation explicitly refused; independent login/timed rollback passed on Ubuntu 24.04; broader SSH matrix pending |
+| Identities | UID0/group/key inventory | Native scoped maintenance-account generator; separate restricted security identities and negative tests passed |
 | Firewall | UFW/firewalld/nft discovery; guarded standalone dual-stack nft apply and boot unit | UFW/firewalld apply adapters, cloud policies, VM traffic and reboot tests |
 | Fail2ban | Existing package configuration, jail syntax/runtime/action/ingestion inventory, detected conventional SSH port | Ban/IPv6/log-ingestion behavioral verification; package install is explicit |
 | Updates | Cached APT assessment, dpkg audit, explicit refresh/security upgrade, automatic scheduling config | DNF apply, detailed security-origin inventory, lock/failure matrix and restart policy tests |
@@ -23,7 +28,7 @@ is separate from tested support.
 | Monitoring | Scoped snapshot/drift, optional daily read-only audit timer | Certificate/update/backup health notifications and remote integrations |
 | Reports | Terminal, JSON, Markdown, standalone escaped HTML, weights, before/after comparison | Baseline finding coverage remains intentionally incomplete |
 | Release | MIT, deterministic archive/checksums, CI definition | Signed release, verified CI run, supply-chain attestations |
-| Integrated scanners | Registry, bounded manager, normalized adapters, scoped views, scanner CLI/TUI, sanitized reports; upstream installs/version probes and guarded APT installs measured in disposable Ubuntu 24.04 VM | Grype database refresh and end-to-end scanner report not yet verified in VM; optional rule/ClamAV scan behavior still pending; production install/scan not authorized |
+| Integrated scanners | Registry, bounded manager, normalized adapters, scoped views, scanner CLI/TUI, sanitized reports; upstream installs/version probes and guarded APT installs measured in disposable Ubuntu 24.04 VM | Policy Grype refresh and controlled scan plus both Lynis modes measured; legacy root external orchestration refused pending migration; other real-engine positive coverage pending; no production deployment |
 
 Lifecycle functions for mutation-capable modules are detect (where applicable), audit, plan, backup,
 apply, verify and rollback. Backup is integrated into every write. Assessment-only modules expose audit;

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "enabled": true,
+  "profile": "maintenance",
+  "protected": ["/srv/production"],
+  "jobs": [
+    {
+      "id": "public-metadata",
+      "operation": "observe",
+      "schedule": "daily",
+      "scopes": [],
+      "executable": null,
+      "rules": null,
+      "timeout": 60,
+      "memory_mb": 128
+    }
+  ],
+  "security_updates": "existing-os-policy",
+  "remediation": [],
+  "maintenance_hours_utc": [2, 3],
+  "reporting": "local-sanitized",
+  "rollback": "independent-required"
+}

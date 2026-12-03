@@ -9,7 +9,7 @@ import stat
 import tempfile
 import time
 import uuid
-from common import BASE, ROOT, REGISTRY, deduplicate, load, now, sanitize, save, sha, state, private_save
+from common import BASE, ROOT, REGISTRY, deduplicate, load, now, sanitize, save, sha, state, private_save, grype_database
 from adapters import (parse_native, parse_lynis, parse_grype, parse_yara, parse_gitleaks,
                       parse_clamav, parse_osquery, parse_aide)
 from manage import binary, detect, lock, log
@@ -50,12 +50,7 @@ def database_status(name, folder, env, memory):
         if result['code'] != 0:
             return dict(status='missing-database')
         info = json.loads(result['stdout'])
-        built = info.get('built') or info.get('builtAt')
-        if not built or info.get('status') not in ('valid', 'Valid'):
-            return dict(status='invalid-database', details=sanitize(info))
-        return dict(status='stale-database' if age_days(built) > REGISTRY[name]['max_age_days'] else 'ready',
-                    version=str(info.get('schemaVersion', info.get('schema', 'unknown'))), built=built,
-                    integrity=info.get('checksum', info.get('hash', 'engine-validated')))
+        return grype_database(info)
     if name == 'aide':
         info = load(BASE / 'baselines/aide.json')
         if not info:
@@ -308,6 +303,8 @@ def scan(args):
     names = args.engines.split(',') if args.engines else PROFILES.get(args.profile, [])
     if not names or len(set(names)) != len(names) or any(n not in REGISTRY for n in names):
         raise ValueError('select unique approved engines; custom profile requires --engines')
+    if os.geteuid() == 0 and any(n != 'native' for n in names):
+        raise ValueError('root scanner orchestration is disabled; approve per-engine security policy jobs, then use security run JOB')
     if not 1 <= args.timeout <= 1800 or not 64 <= args.memory_mb <= 4096 or not 1 <= args.max_files <= 20000 or not 1 <= args.max_file_mb <= 64:
         raise ValueError('scan resource parameters outside supported bounds')
     if os.geteuid() != 0 and names != ['native']:

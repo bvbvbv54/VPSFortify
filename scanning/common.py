@@ -92,6 +92,31 @@ def compatible(name, version):
         return False
 
 
+def grype_database(info):
+    """v0.122.x ProviderStatus JSON uses valid:boolean, not a status string.
+
+    Require the engine's validation, supported schema and a plausible fresh build.
+    This function does not substitute a local checksum for Grype's DB validation.
+    """
+    if not isinstance(info, dict) or info.get('valid') is not True or info.get('error'):
+        return dict(status='invalid-database')
+    schema = info.get('schemaVersion')
+    built = info.get('built')
+    if not isinstance(schema, str) or not re.fullmatch(r'v?6(?:\.[0-9]+){0,2}', schema) or not isinstance(built, str):
+        return dict(status='invalid-database')
+    try:
+        stamp = dt.datetime.fromisoformat(built.replace('Z', '+00:00'))
+        if stamp.tzinfo is None:
+            return dict(status='invalid-database')
+        age = (dt.datetime.now(dt.timezone.utc) - stamp).total_seconds() / 86400
+    except ValueError:
+        return dict(status='invalid-database')
+    if age < -5 / 1440:
+        return dict(status='invalid-database', limitation='Database build is in the future; verify system clock')
+    return dict(status='stale-database' if age > REGISTRY['grype']['max_age_days'] else 'ready',
+                version=schema, built=built, integrity='Grype valid=true with checksum/schema/age validation enabled')
+
+
 def finding(source, category, severity, affected, evidence, remediation, *, control=None,
             cve=None, confidence='medium', verification='indicator', version='unknown', database='unknown', limitation=''):
     advisory = evidence.get('advisory_id', '') if isinstance(evidence, dict) else ''

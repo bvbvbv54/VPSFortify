@@ -9,6 +9,15 @@ SSH_OPTIONS = ('permitrootlogin', 'passwordauthentication', 'kbdinteractiveauthe
                'clientalivecountmax', 'maxstartups')
 
 
+def lynis_coverage(text):
+    result = {}
+    for key in ('tests_executed', 'tests_skipped'):
+        match = re.search(r'^' + key + r'=(.*)$', text, re.M)
+        result[key] = sorted(set(re.findall(r'\b[A-Z]+-[0-9]+\b', match[1]))) if match else []
+    result['limitation'] = 'Reported test identifiers do not prove identical observations or successful access to protected resources.'
+    return result
+
+
 def parse_native(text, version):
     data = json.loads(text)
     if data.get('schema_version') != 1 or not isinstance(data.get('findings'), list):

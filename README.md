@@ -11,7 +11,7 @@ VPSFortify is an open-source Linux VPS security assessment and hardening toolkit
 - Terminal, JSON, Markdown, and HTML reports that keep unknown and unsupported checks visible.
 - Optional security scanners with separate install, database update, rule import, and scan commands. Scans do not install tools, update databases, remediate findings, quarantine files, or upload reports.
 
-Scanner coverage, resource requirements, supported versions, and limitations are documented in [docs/SCANNERS.md](docs/SCANNERS.md). Scanner support is still under validation; the current disposable Ubuntu integration has not completed its database-refresh and end-to-end scan checks.
+Scanner execution now uses dedicated identities and administrator-approved autonomous jobs. See [security architecture](docs/SECURITY-ARCHITECTURE.md), [installation](docs/INSTALLATION-SECURITY.md), and the [acceptance report](docs/SECURITY-ASSURANCE.md). Grype and both restricted Lynis modes have measured Ubuntu VM results; remaining release gates are explicit.
 
 ## Requirements
 
@@ -63,19 +63,32 @@ Existing UFW/firewalld policies, custom firewall tables, container or VPN networ
 
 ## Security scanner examples
 
-Scanning is read-only. External engines require root and an isolated systemd sandbox. File-scanning engines require explicit workload scopes.
+External scanners and parsers run under dedicated non-root identities. An administrator
+approves fixed root-owned policy jobs once; systemd timers then run them unattended.
+Elevated observation jobs use a separate audit identity and a read-only DAC capability,
+which is cleared before output parsing. No scanner identity receives sudo authority.
 
 ```sh
-sudo vpsfortify scanner scan --profile full --scope /etc
-sudo vpsfortify scanner scan --profile custom --engines native,grype \
-  --container-archive /path/to/local-image.tar --format json
-
-# These operations are separate and require explicit approval:
-sudo vpsfortify scanner install grype --version 0.122.1 --approve --allow-network
-sudo vpsfortify scanner update grype-db --approve --allow-network
+vpsfortify security validate examples/security-policy.json
+# Review and install a root-owned policy copy first; installation is explicit.
+sudo vpsfortify security apply /root/reviewed-vpsfortify.json --approve
+vpsfortify security show
+sudo vpsfortify security run public-metadata
+sudo vpsfortify security report public-metadata
+sudo vpsfortify security disable
 ```
 
-Grype database refresh requires at least 8 GiB free disk space and stages a database capped at 4 GiB. YARA-X has no rules by default; import reviewed rules with a checksum, license, scope description, and positive-control fixture. AIDE baselines must be initialized by an administrator who has independently established host trust.
+The sample policy runs only public metadata observations. Add individually reviewed
+scanner jobs, trusted executables/rules, scopes, limits and schedules as documented in
+[SCANNER-ISOLATION.md](docs/SCANNER-ISOLATION.md). Scanner installation remains a separate
+administrator operation. Legacy external `scanner scan --profile full` and similar
+root orchestration are refused during migration; no unrestricted-root fallback exists.
+Legacy rule/baseline/update command parity is incomplete and is a release blocker.
+
+Grype updates require 8 GiB free headroom and disk-backed private scratch. File/output
+budgets do not provide a hard aggregate disk quota. AIDE baselines require independent
+administrator trust. ClamAV scanning exceeds this build's small-server aggregate budget
+and is refused. Protection remediation is not yet enabled.
 
 Scanner matches are indicators, not proof of compromise or exploitability. A clean scan does not prove that a host is free of malware. Reports may contain sensitive system paths and security metadata; keep them private.
 

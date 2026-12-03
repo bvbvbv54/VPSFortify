@@ -39,18 +39,27 @@ def lock():
 
 
 def paths():
-    return load(BASE / 'managed.json', {})
+    try:
+        return load(BASE / 'managed.json', {})
+    except PermissionError:
+        if os.geteuid() == 0:
+            raise
+        # Registry/CLI inspection must work without granting access to protected
+        # installer metadata. No state is created and no scanner code is probed.
+        return {}
 
 
 def binary(name):
     if name == 'native':
         return str(ROOT / 'bin/vpsfortify')
     known = paths().get(name, {})
+    candidate = known.get('binary')
+    if candidate and Path(candidate).is_file():
+        return candidate
     installed = shutil.which(REGISTRY[name]['binary'], path='/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin')
     if installed:
         return installed
-    candidate = known.get('binary')
-    return candidate if candidate and Path(candidate).is_file() else None
+    return None
 
 
 def detect(name):
@@ -58,6 +67,9 @@ def detect(name):
     executable = binary(name)
     if executable is None:
         return dict(engine=name, status='not-installed', version=None, managed=False)
+    if name != 'native' and os.geteuid() != 0:
+        return dict(engine=name, status='not-probed', version=None, managed=False,
+                    limitation='Version code executes only inside its administrator-approved sandbox job')
     if name != 'native':
         resolved = Path(executable).resolve()
         for p in [resolved, *resolved.parents]:
@@ -69,13 +81,20 @@ def detect(name):
             working = Path(executable).resolve().parent
             if name == 'lynis' and not (working / 'include').is_dir() and Path('/usr/share/lynis/include').is_dir():
                 working = Path('/usr/share/lynis')
-            probes = [[executable, 'show', 'version'], [executable, '--version']] if name == 'lynis' else (
+            probes = [[executable, 'show', 'version', '--usecwd'], [executable, '--version', '--usecwd']] if name == 'lynis' else (
                 [[executable, 'version'], [executable, '--version']] if name == 'grype' else [[executable, '--version']])
             p = None
             text = ''
             for args in probes:
-                candidate = subprocess.run(args, capture_output=True, text=True, timeout=8,
-                                           env=environment(d, BASE), cwd=working if name == 'lynis' else d)
+                if name == 'native':
+                    candidate = subprocess.run(args, capture_output=True, text=True, timeout=8,
+                                               env=environment(d, BASE), cwd=d)
+                else:
+                    from types import SimpleNamespace
+                    result = run(args, d, environment(d, BASE), timeout=8, memory_mb=128,
+                                 private_tmp=True, probe=True,
+                                 working_directory=working if name == 'lynis' else '/tmp')
+                    candidate = SimpleNamespace(stdout=result['stdout'], stderr=result['stderr'], returncode=result['code'])
                 text = candidate.stdout + candidate.stderr
                 if candidate.returncode == 0 and re.search(r'\b\d+\.\d+(?:\.\d+)?', text):
                     p = candidate
@@ -214,6 +233,11 @@ def install(name, version, approve, network):
                     raise ValueError('release does not contain one expected executable')
                 executable = candidates[0]
             relative = executable.relative_to(stage)
+            # Public executable material stays root-owned and is mounted read-only in
+            # private worker namespaces; no worker may update it.
+            for item in [stage, *stage.rglob('*')]:
+                if not item.is_symlink():
+                    item.chmod(0o755 if item.is_dir() or item.stat().st_mode & 0o111 else 0o644)
             stage.rename(destination)
             managed = paths()
             previous = managed.get(name)

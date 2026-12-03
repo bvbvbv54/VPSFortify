@@ -12,6 +12,10 @@ PYTHON=/usr/bin/python3
     exit 1
 }
 readonly PYTHON
+if [[ ${1:-} == security ]]; then
+    shift
+    exec "$PYTHON" -I -S "$ROOT/security/control.py" "$@"
+fi
 FORMAT=terminal QUIET=0 PROFILE=recommended MODULES=ssh,firewall,fail2ban,updates
 ADMIN_USER='' SSH_PORT=keep SSH_ALLOW_USERS='' SSH_DISABLE_FORWARDING=no
 APP_TCP_PORTS='' APP_UDP_PORTS='' FIREWALL_REVIEWED=no STRICT_REVIEWED=no
@@ -48,6 +52,10 @@ scanner list|health          Inspect scanner registry and engine health
 scanner install ENGINE       Explicit scanner installation (requires approval and network flags)
 scanner update TARGET        Explicit vulnerability database update
 scanner scan                 Quick, full or post-breach read-only scan
+security show|validate|apply  Inspect/approve root-owned autonomous policy
+security run|report JOB       Run an approved job / display sanitized results
+security disable|revoke       Stop approved jobs / remove their service units
+security accounts-install|accounts-remove  Explicit dedicated-account lifecycle
 
 Options:
   --profile recommended|strict|custom|audit
@@ -83,7 +91,7 @@ if [[ ${1:-} != -* && -n ${1:-} ]]; then
 fi
 if [[ $COMMAND == scanner || $COMMAND == scan ]]; then
     [[ -n $SUBCOMMAND ]] || SUBCOMMAND=scan
-    exec "$PYTHON" "$ROOT/scanning/cli.py" "$SUBCOMMAND" "$@"
+    exec "$PYTHON" -I -S "$ROOT/scanning/cli.py" "$SUBCOMMAND" "$@"
 fi
 CONFIG='' MODULE_OVERRIDE='' MODULE_SET=0 NONINTERACTIVE=0
 while (($#)); do

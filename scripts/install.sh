@@ -13,7 +13,7 @@ TARGET=/usr/local/lib/vpsfortify
     exit 1
 }
 # Reject source links and special files, then copy only release code/data.
-/usr/bin/python3 - "$SOURCE" "$TARGET" <<'PY'
+/usr/bin/python3 -I -S - "$SOURCE" "$TARGET" <<'PY'
 import os, pathlib, stat, sys
 source, target = map(pathlib.Path, sys.argv[1:])
 for parent in reversed([target.parent, *target.parent.parents]):
@@ -26,7 +26,7 @@ for parent in reversed([target.parent, *target.parent.parents]):
         raise SystemExit(f'Unsafe installation parent: {parent}')
 if target.exists() or target.is_symlink():
     raise SystemExit('Installation exists; archive and remove it manually after reviewing active rollback timers')
-names = ['bin', 'core', 'adapters', 'modules', 'profiles', 'reporting', 'tui', 'scripts', 'scanning']
+names = ['bin', 'core', 'adapters', 'modules', 'profiles', 'reporting', 'tui', 'scripts', 'scanning', 'security']
 for name in names:
     for p in [source / name, *(source / name).rglob('*')]:
         s = p.lstat()
@@ -36,6 +36,8 @@ target.mkdir(mode=0o755)
 def copy_directory(source_fd, destination):
     destination.mkdir(mode=0o755)
     for name in os.listdir(source_fd):
+        if name == '__pycache__' or name.endswith(('.pyc', '.pyo')):
+            continue
         fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=source_fd)
         try:
             entry = os.fstat(fd)
@@ -76,3 +78,4 @@ if link.exists() or link.is_symlink():
 link.symlink_to(target / 'bin/vpsfortify')
 PY
 printf 'Installed VPSFortify. Start with: vpsfortify audit\n'
+printf 'Accounts and autonomous services are separate explicit operations: security accounts-install; security apply POLICY --approve\n'

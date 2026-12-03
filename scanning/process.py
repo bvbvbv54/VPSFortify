@@ -21,8 +21,18 @@ def environment(home, base):
                 GRYPE_DB_CACHE_DIR=str(base / 'databases/grype'))
 
 
-def run(argv, directory, env, *, timeout=120, memory_mb=512, sandbox=True, online=False, writable=(), working_directory=None,
-        private_tmp=False, unprivileged=False):
+def run(*args, **kwargs):
+    if kwargs.get('probe'):
+        if os.geteuid() != 0:
+            raise ValueError('version namespace setup requires administrator authorization')
+        with tempfile.TemporaryDirectory(prefix='vpsfortify-probe-', dir='/run') as root:
+            Path(root).chmod(0o755)
+            return _run(*args, **kwargs, _probe_root=Path(root))
+    return _run(*args, **kwargs)
+
+
+def _run(argv, directory, env, *, timeout=120, memory_mb=512, sandbox=True, online=False, writable=(), working_directory=None,
+         private_tmp=False, unprivileged=False, probe=False, _probe_root=None):
     directory = Path(directory)
     if sandbox:
         if os.geteuid() != 0 or not Path('/run/systemd/system').is_dir() or not shutil.which('systemd-run'):
@@ -31,12 +41,31 @@ def run(argv, directory, env, *, timeout=120, memory_mb=512, sandbox=True, onlin
         properties = ['ProtectSystem=strict', 'ProtectHome=read-only', f'PrivateTmp={"yes" if private_tmp else "no"}',
                       'NoNewPrivileges=yes', f'MemoryMax={memory_mb}M', 'MemorySwapMax=0',
                       'CPUQuota=25%', 'TasksMax=64', 'Nice=19', 'IOWeight=10', 'UMask=0077',
+                      'LimitCORE=0', 'LimitFSIZE=16M', 'OOMScoreAdjust=1000',
                       'ReadWritePaths=' + ' '.join(map(str, [directory, *writable])),
                       f'WorkingDirectory={working_directory or directory}',
                       f'RuntimeMaxSec={timeout}s', 'KillMode=control-group',
                       'CPUAccounting=yes', 'MemoryAccounting=yes', 'IOAccounting=yes']
+        # No third-party process launched through this compatibility wrapper receives root.
+        properties += ['CapabilityBoundingSet=', 'AmbientCapabilities=', 'PrivateDevices=yes',
+                       'ProtectKernelTunables=yes', 'ProtectKernelModules=yes', 'ProtectKernelLogs=yes',
+                       'ProtectControlGroups=yes', 'RestrictSUIDSGID=yes', 'RestrictRealtime=yes',
+                       'RestrictNamespaces=yes', 'LockPersonality=yes']
         if unprivileged:
             properties.append('User=nobody')
+        else:
+            properties.append('DynamicUser=yes')
+        if probe:
+            # Version code is as untrusted as scan code. Give it a minimal read-only
+            # namespace, private temporary space and no host application data.
+            executable = Path(argv[0]).resolve(strict=True)
+            source = executable.parent if executable.name == 'lynis' else executable
+            properties += ['RootDirectory=' + str(_probe_root), 'MountAPIVFS=yes',
+                           'BindReadOnlyPaths=/usr /bin /sbin /lib -/lib64 -/etc/ld.so.cache -/etc/alternatives',
+                           'BindReadOnlyPaths=' + str(source),
+                           'BindReadOnlyPaths=-/usr/share/lynis',
+                           'PrivateTmp=yes', 'WorkingDirectory=' + str(working_directory or '/tmp')]
+            env = dict(env, HOME='/tmp', TMPDIR='/tmp', XDG_CONFIG_HOME='/tmp')
         if not online:
             properties.append('PrivateNetwork=yes')
         command = ['systemd-run', '--quiet', '--pipe', '--wait', '--collect', '--unit', unit]

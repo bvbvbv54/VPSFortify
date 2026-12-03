@@ -6,7 +6,7 @@ lint:
 	@for f in $(SH_FILES); do bash -n "$$f" || exit; done
 	shellcheck -x -P SCRIPTDIR -e SC1091,SC2034 $(SH_FILES)
 	shfmt -d -i 4 -ci $(SH_FILES)
-	python3 -m compileall -q core reporting modules scanning scripts tests
+	python3 -m compileall -q core reporting modules scanning scripts security tests
 format:
 	shfmt -w -i 4 -ci $(SH_FILES)
 test:

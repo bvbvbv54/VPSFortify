@@ -1,5 +1,10 @@
 # Testing
 
+For the integrated privilege-separation build, use
+[SECURITY-TESTING.md](SECURITY-TESTING.md) and the blocked
+[security release gate](SECURITY-ASSURANCE.md). The earlier scanner progress below
+is historical and is superseded by the measured Grype/Lynis results there.
+
 Run on Linux:
 
 ```sh
@@ -7,8 +12,9 @@ make container-test
 ```
 
 The scanner parser suite also runs offline in `make check`. The separate
-`VM_SCANNER_ONLY=1` disposable Ubuntu 24.04 guest flow installs reviewed upstream engine versions,
-updates Grype's database explicitly, and runs the full scanner profile under actual systemd limits.
+`VM_SCANNER_ONLY=1` legacy guest flow requires migration to approved policy jobs;
+its full profile now refuses root external orchestration. Use `VM_SECURITY_ONLY=1`
+for the independent boundary/lifecycle suite and the documented policy scanner fixtures.
 Optional ClamAV and reviewed YARA-X rule-import paths require additional fixtures and memory and
 remain separately validated. No scanner is installed or run on the production VPS without separate
 explicit authorization.

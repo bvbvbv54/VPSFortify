@@ -46,7 +46,7 @@ users:
     ssh_authorized_keys:
       - $(cat "$VM_DIR/key.pub")
 package_update: true
-packages: [python3, nftables, fail2ban, unattended-upgrades, curl, git, xz-utils]
+packages: [python3, nftables, fail2ban, unattended-upgrades, curl, git, xz-utils, make, shellcheck, shfmt]
 write_files:
   - path: /etc/fail2ban/jail.d/10-vpsfortify-fixture.local
     permissions: '0644'
@@ -62,12 +62,14 @@ EOF
 printf 'instance-id: vpsfortify-disposable\nlocal-hostname: vpsfortify-test\n' >"$VM_DIR/meta-data"
 cloud-localds "$VM_DIR/seed.img" "$VM_DIR/user-data" "$VM_DIR/meta-data"
 VM_MEMORY=${VM_MEMORY:-1536}
-qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m "$VM_MEMORY" -nographic \
+VM_SSH_PORT=${VM_SSH_PORT:-2222}
+[[ $VM_SSH_PORT =~ ^[0-9]{4,5}$ ]] && ((VM_SSH_PORT >= 1024 && VM_SSH_PORT <= 65535)) || exit 1
+qemu-system-x86_64 -enable-kvm -cpu host -smp "${VM_CPUS:-1}" -m "$VM_MEMORY" -nographic \
     -drive "file=$VM_DIR/guest.qcow2,if=virtio" -drive "file=$VM_DIR/seed.img,if=virtio,format=raw" \
-    -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0 \
+    -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$VM_SSH_PORT-:22" -device virtio-net-pci,netdev=net0 \
     >"$VM_DIR/console.log" 2>&1 &
 QEMU_PID=$!
-SSH=(ssh -F /dev/null -i "$VM_DIR/key" -p 2222 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$VM_DIR/known_hosts" -o ConnectTimeout=3 -o ControlMaster=no -o ControlPath=none vfadmin@127.0.0.1)
+SSH=(ssh -F /dev/null -i "$VM_DIR/key" -p "$VM_SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$VM_DIR/known_hosts" -o ConnectTimeout=3 -o ControlMaster=no -o ControlPath=none vfadmin@127.0.0.1)
 ready=0
 for ((attempt = 0; attempt < 150; attempt++)); do
     if ! grep -q VPSFORTIFY_GUEST_READY "$VM_DIR/console.log"; then
@@ -78,7 +80,7 @@ for ((attempt = 0; attempt < 150; attempt++)); do
         sleep 2
         continue
     fi
-    if [[ ! -s $VM_DIR/known_hosts ]]; then ssh-keyscan -p 2222 127.0.0.1 >"$VM_DIR/known_hosts" 2>/dev/null || true; fi
+    if [[ ! -s $VM_DIR/known_hosts ]]; then ssh-keyscan -p "$VM_SSH_PORT" 127.0.0.1 >"$VM_DIR/known_hosts" 2>/dev/null || true; fi
     if "${SSH[@]}" test -f /var/tmp/vpsfortify-guest-ready 2>/dev/null; then
         ready=1
         break
@@ -94,9 +96,16 @@ done
     exit 1
 }
 printf 'PASS: disposable Ubuntu VM booted and cloud-init completed\n'
-tar --exclude=__pycache__ -czf "$VM_DIR/source.tgz" bin core adapters modules profiles reporting tui scripts scanning
+tar --exclude=__pycache__ -czf "$VM_DIR/source.tgz" bin core adapters modules profiles reporting tui scripts scanning security tests examples docs Makefile
 base64 -w0 "$VM_DIR/source.tgz" | "${SSH[@]}" 'base64 -d | sudo tar -xz -C /opt'
-"${SSH[@]}" 'sudo bash /opt/scripts/install.sh'
+"${SSH[@]}" 'sudo mkdir -m 700 /root/vpsfortify-install-env && printf "open(\"/root/vpsfortify-install-env/executed\", \"w\").write(\"synthetic environment fixture\")\n" | sudo tee /root/vpsfortify-install-env/sitecustomize.py >/dev/null && sudo env PYTHONPATH=/root/vpsfortify-install-env bash /opt/scripts/install.sh && sudo test ! -e /root/vpsfortify-install-env/executed'
+if [[ ${VM_SECURITY_ONLY:-0} == 1 ]]; then
+    "${SSH[@]}" 'sudo touch /vpsfortify-disposable; sudo make -C /opt check'
+    "${SSH[@]}" 'sudo python3 /opt/tests/integration/security_boundary.py'
+    "${SSH[@]}" 'sudo bash /usr/local/lib/vpsfortify/scripts/uninstall.sh && test ! -e /usr/local/bin/vpsfortify && test ! -e /usr/local/lib/vpsfortify && sudo test -d /var/lib/vpsfortify-workers && sudo test -f /etc/vpsfortify/autonomous.json'
+    "${SSH[@]}" 'printf "PASS: fresh administrative SSH connection after explicit removal; code removed and protected data retained\n"'
+    exit 0
+fi
 "${SSH[@]}" 'printf "ADMIN_USER=vfadmin\nROLLBACK_SECONDS=180\nFIREWALL_REVIEWED=yes\n" | sudo tee /root/reviewed.conf >/dev/null'
 if [[ ${VM_SCANNER_ONLY:-0} == 1 ]]; then
     for engine in lynis grype yara-x aide osquery gitleaks clamav; do

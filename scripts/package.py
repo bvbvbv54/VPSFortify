@@ -10,7 +10,7 @@ DEST = ROOT / 'dist'
 DEST.mkdir(exist_ok=True)
 name = 'vpsfortify-0.1.0-dev'
 allowed = ('bin', 'core', 'adapters', 'modules', 'profiles', 'reporting', 'tui', 'scripts', 'scanning',
-           'tests', 'docs', 'examples', '.github')
+           'tests', 'docs', 'examples', '.github', 'security')
 files = []
 for directory in allowed:
     files.extend(p for p in (ROOT / directory).rglob('*') if p.is_file() and '__pycache__' not in p.parts)

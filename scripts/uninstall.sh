@@ -2,6 +2,10 @@
 set -Eeuo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 ((EUID == 0)) || exit 1
+if [[ -f /etc/vpsfortify/units.json ]]; then
+    printf 'Revoke autonomous services and explicitly remove dedicated accounts before uninstall; policy and data are retained.\n' >&2
+    exit 1
+fi
 if systemctl list-timers --all --no-legend 'vpsfortify-rollback-*' | grep vpsfortify >/dev/null; then
     printf 'Refusing uninstall while rollback timers exist\n' >&2
     exit 1

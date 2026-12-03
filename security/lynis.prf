@@ -1,0 +1,6 @@
+colors=no
+quick=yes
+refresh-repositories=no
+skip-plugins=yes
+upload=no
+error-on-warnings=no

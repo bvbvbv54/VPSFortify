@@ -9,6 +9,9 @@ import shutil
 import sys
 import uuid
 
+# Isolated Python invocation ignores caller-supplied import paths and user packages.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from common import BASE, REGISTRY, initialize, load, now, save, sha, state, sanitize
 from engine import PROFILES, database_status, scan
 from manage import detect, import_rules, install, lock, log, remove
