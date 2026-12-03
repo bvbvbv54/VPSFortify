@@ -138,6 +138,10 @@ vpsfortify audit --module ssh,firewall --format json >/dev/null || status=$?
 for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers; do
     [[ ! -e $path ]] || { printf 'Read-only package command created toolkit state: %s\n' "$path" >&2; exit 1; }
 done
+tar -czf "$VM_DIR/package-tests.tgz" tests/integration/security_boundary.py tests/integration/quota_fixture.py examples/security-policy.json
+base64 -w0 "$VM_DIR/package-tests.tgz" | "${SSH[@]}" 'base64 -d | sudo tee /var/tmp/vpsfortify-package-tests.tgz >/dev/null'
+"${SSH[@]}" 'sudo tar -xzf /var/tmp/vpsfortify-package-tests.tgz -C /opt'
+"${SSH[@]}" 'sudo touch /vpsfortify-disposable && sudo python3 -I -S /opt/tests/integration/quota_fixture.py && sudo python3 -I -S /opt/tests/integration/security_boundary.py'
 run_id=20261203T000000Z-0123456789abcdef
 install -d -m 0700 "/var/lib/vpsfortify/runs/$run_id"
 printf '{"status":"pending"}\n' >"/var/lib/vpsfortify/runs/$run_id/manifest.json"
@@ -148,10 +152,11 @@ if DEBIAN_FRONTEND=noninteractive apt-get --reinstall install -y /var/tmp/vpsfor
 fi
 dpkg-query -s vpsfortify | grep -q '^Status: install ok installed$'
 rm "/var/lib/vpsfortify/runs/$run_id/manifest.json"
-rmdir "/var/lib/vpsfortify/runs/$run_id" /var/lib/vpsfortify/runs /var/lib/vpsfortify
+rmdir "/var/lib/vpsfortify/runs/$run_id"
 DEBIAN_FRONTEND=noninteractive apt-get purge -y vpsfortify
 [[ ! -e /usr/bin/vpsfortify && ! -e /usr/share/vpsfortify ]]
-printf 'PASS: Debian package install, read-only commands, pending-state refusal and purge in disposable VM\n'
+[[ -d /var/lib/vpsfortify-workers && -f /etc/vpsfortify/autonomous.json ]]
+printf 'PASS: Debian package install, read-only commands, scanner boundary and quota checks, pending-state refusal, purge and protected-state retention in disposable VM\n'
 GUEST
     exit 0
 fi

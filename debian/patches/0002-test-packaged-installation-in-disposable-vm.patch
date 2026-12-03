@@ -1,7 +1,7 @@
-Description: Add a disposable VM regression for the Debian binary package
- The packaging workflow uses this branch-only mode to install and exercise the
- candidate .deb while checking host configuration preservation and lifecycle state.
- This change affects integration-test code only.
+Description: Add disposable Debian package lifecycle VM coverage
+ The packaging workflow installs the candidate package and exercises read-only
+ behavior, restricted scanner workers, quota enforcement and lifecycle refusal
+ in a disposable Ubuntu systemd guest.
 Author: Mohamed Habib Elkateb <elkateb.mohamedhabib@gmail.com>
 Forwarded: not-needed
 

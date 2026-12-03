@@ -15,6 +15,7 @@ if not any('ID=' + os_id + '\n' in Path('/etc/os-release').read_text() for os_id
     raise SystemExit('Debian or Ubuntu guest required')
 
 ROOT = Path('/usr/share/vpsfortify') if Path('/usr/share/vpsfortify').is_dir() else Path('/usr/local/lib/vpsfortify')
+CLI = Path('/usr/bin/vpsfortify') if Path('/usr/bin/vpsfortify').is_file() else Path('/usr/local/bin/vpsfortify')
 sys.path.insert(0, str(ROOT / 'security'))
 from policy import ACCOUNTS, STATE
 
@@ -65,7 +66,7 @@ for family in (socket.AF_UNIX,socket.AF_INET,socket.AF_INET6):
     s.close()
     raise SystemExit(51)
 assert Path('/srv/vpsfortify-fixture/benign.txt').read_text().startswith('harmless')
-for value in ['/etc/vpsfortify/autonomous.json', '/usr/local/lib/vpsfortify/security/worker.py', '/etc/ssh/sshd_config', '/var/lib/vpsfortify/state/probe']:
+for value in ['/etc/vpsfortify/autonomous.json', str(ROOT / 'security/worker.py'), '/etc/ssh/sshd_config', '/var/lib/vpsfortify/state/probe']:
     try:
         fd=os.open(value, os.O_WRONLY | os.O_APPEND)
     except OSError:
@@ -227,7 +228,7 @@ else:
     raise SystemExit(72)
 '''
         run(['/usr/sbin/runuser', '-u', name, '--', '/usr/bin/python3', '-I', '-c', probe, *before])
-        request = run(['/usr/sbin/runuser', '-u', name, '--', '/usr/local/bin/vpsfortify', 'security', 'run', 'synthetic-scan'], good=False)
+        request = run(['/usr/sbin/runuser', '-u', name, '--', str(CLI), 'security', 'run', 'synthetic-scan'], good=False)
         assert request.returncode != 0
         sudo = run(['/usr/sbin/runuser', '-u', name, '--', '/usr/bin/sudo', '-n', '/usr/bin/true'], good=False)
         assert sudo.returncode != 0
@@ -248,7 +249,7 @@ else:
     assert result['uid'] == pwd.getpwnam('vf-yara-x').pw_uid and result['findings']
     assert result['status'] == 'completed-with-coverage-limitations'
     viewed = json.loads(run(['/usr/bin/env', 'VPSFORTIFY_TEST_ADMIN_ENV=synthetic-private-environment',
-                             '/usr/local/bin/vpsfortify', 'security', 'report', 'synthetic-scan']).stdout)
+                             str(CLI), 'security', 'report', 'synthetic-scan']).stdout)
     assert viewed['viewer_uid'] == pwd.getpwnam('vpsfortify').pw_uid != 0
     assert viewed['status'] == result['status']
     observed = json.loads((STATE / 'vf-lynis-audit/synthetic-observe.json').read_text())
