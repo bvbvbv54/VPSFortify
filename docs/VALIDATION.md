@@ -18,7 +18,7 @@ gitleaks dir . --redact
 | Check | Result |
 |---|---|
 | Ubuntu make check | 61 tests passed; ShellCheck/shfmt/compilation passed |
-| Native Ubuntu runner | Fresh confirmation, timed rollback, firewall, Fail2ban fixture, update scheduling, app health rollback and reboot passed before the final native Python isolation change; final CI rerun required before tagging |
+| Native Ubuntu runner | Final-source hosted native VM passed fresh SSH confirmation, timed rollback, firewall, Fail2ban fixture, update scheduling, app health rollback and reboot; [run evidence](https://github.com/bvbvbv54/VPSFortify/actions/runs/47134849779) |
 | Security boundary suite | Ten identities, minimal roots, protected observation/capability drop, process/memory/cancellation and stale reports passed with quota preflight |
 | Quota setup | Minimal cloud kernel required quota_v2 from linux-modules-extra; initial setup failure corrected; final fresh guest reached kernel EDQUOT with bounded small files |
 | Installation | Actual clean install and identical repeat passed; explicit accounts/cache quarantine and code removal passed, followed by fresh SSH |
@@ -46,3 +46,9 @@ available. That deployment matrix remains outstanding.
 The expanded rapid-failure fixture initially reached systemd's normal start burst limit
 before its cancellation step. The harness now resets only the synthetic unit's failure
 accounting after deliberate quota/OOM failures. Production start limits were not weakened.
+
+The first hosted security VM run passed shell checks but exposed a missing executable
+bit on the Git-recorded CLI entry point. Windows-backed local files had masked that
+metadata defect. Entry-point/install/test script modes were corrected in Git; the full
+hosted security VM is rerun before tagging. Hosted quality checks already passed in
+[the PR quality run](https://github.com/bvbvbv54/VPSFortify/actions/runs/47134849630).
