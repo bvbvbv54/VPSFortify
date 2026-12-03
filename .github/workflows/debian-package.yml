@@ -102,7 +102,7 @@ jobs:
             --mount "type=bind,source=$RUNNER_TEMP/vpsfortify-sbuild,target=/artifacts,readonly" \
             --env DEB_FILE="$DEB_FILE" debian:sid bash -ec '
               apt-get update
-              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y piuparts adequate debsums
+              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y piuparts adequate debsums debootstrap
               piuparts --defaults debian --distribution sid --no-upgrade-test --warn-on-leftovers-after-purge "/artifacts/$DEB_FILE"
               DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y "/artifacts/$DEB_FILE"
               adequate vpsfortify
