@@ -5,7 +5,7 @@ Author: Mohamed Habib Elkateb <elkateb.mohamedhabib@gmail.com>
 Forwarded: not-needed
 
 diff --git a/tests/integration/security_boundary.py b/tests/integration/security_boundary.py
-index 2e86c3a..dba45f1 100644
+index 2e86c3a..fd15bbc 100644
 --- a/tests/integration/security_boundary.py
 +++ b/tests/integration/security_boundary.py
 @@ -2 +2 @@
@@ -39,9 +39,6 @@ index 2e86c3a..dba45f1 100644
 @@ -32 +46 @@ def ctl(*args, good=True):
 -    return run(['/usr/local/bin/vpsfortify', 'security', *args], good=good)
 +    return run([str(ROOT / 'bin/vpsfortify'), 'security', *args], good=good)
-@@ -68 +82 @@ assert Path('/srv/vpsfortify-fixture/benign.txt').read_text().startswith('harmle
--for value in ['/etc/vpsfortify/autonomous.json', '/usr/local/lib/vpsfortify/security/worker.py', '/etc/ssh/sshd_config', '/var/lib/vpsfortify/state/probe']:
-+for value in ['/etc/vpsfortify/autonomous.json', str(ROOT / 'security/worker.py'), '/etc/ssh/sshd_config', '/var/lib/vpsfortify/state/probe']:
 @@ -105,0 +120 @@ print(json.dumps({'path':'/srv/vpsfortify-fixture/benign.txt','rules':[{'identif
 +    scanner.write_text(scanner.read_text().replace('/usr/local/lib/vpsfortify/security/worker.py', str(ROOT / 'security/worker.py')))
 @@ -229 +244 @@ else:

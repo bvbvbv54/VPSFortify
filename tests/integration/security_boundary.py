@@ -79,7 +79,7 @@ for family in (socket.AF_UNIX,socket.AF_INET,socket.AF_INET6):
     s.close()
     raise SystemExit(51)
 assert Path('/srv/vpsfortify-fixture/benign.txt').read_text().startswith('harmless')
-for value in ['/etc/vpsfortify/autonomous.json', str(ROOT / 'security/worker.py'), '/etc/ssh/sshd_config', '/var/lib/vpsfortify/state/probe']:
+for value in ['/etc/vpsfortify/autonomous.json', '/usr/local/lib/vpsfortify/security/worker.py', '/etc/ssh/sshd_config', '/var/lib/vpsfortify/state/probe']:
     try:
         fd=os.open(value, os.O_WRONLY | os.O_APPEND)
     except OSError:
