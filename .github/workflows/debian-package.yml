@@ -116,11 +116,18 @@ jobs:
             ' 2>&1 | tee "$LOG_DIR/piuparts-lifecycle.log"
       - name: Collect unsigned review artifacts
         if: always()
+        shell: bash
         run: |
           mkdir -p build/debian-review/logs
-          if [ -d "$RUNNER_TEMP/vpsfortify-debian-logs" ]; then cp -n "$RUNNER_TEMP"/vpsfortify-debian-logs/*.log build/debian-review/logs/ 2>/dev/null || true; fi
-          find "$RUNNER_TEMP" -maxdepth 2 -type f -name 'vpsfortify_*' -exec cp -n {} build/debian-review/ \; || true
-          find "$RUNNER_TEMP/vpsfortify-sbuild" -maxdepth 1 -type f -name 'vpsfortify_*' -exec cp -n {} build/debian-review/ \; 2>/dev/null || true
+          if [ -d "$RUNNER_TEMP/vpsfortify-debian-logs" ]; then cp --update=none "$RUNNER_TEMP"/vpsfortify-debian-logs/*.log build/debian-review/logs/ 2>/dev/null || true; fi
+          if [ -d "$RUNNER_TEMP/vpsfortify-sbuild" ]; then
+            for build_log in "$RUNNER_TEMP"/vpsfortify-sbuild/*.build; do
+              [ -f "$build_log" ] || continue
+              log_name="$(basename "$build_log" | tr ':' '-')"
+              cp --update=none "$build_log" "build/debian-review/logs/$log_name"
+            done
+          fi
+          find "$RUNNER_TEMP" -maxdepth 2 -type f -name 'vpsfortify_*' ! -name '*.build' -exec cp --update=none {} build/debian-review/ \; || true
       - name: Upload unsigned review artifacts for CI inspection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
