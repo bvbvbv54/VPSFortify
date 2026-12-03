@@ -12,11 +12,7 @@ PYTHON=/usr/bin/python3
     exit 1
 }
 readonly PYTHON
-if [[ ${1:-} == security ]]; then
-    shift
-    exec "$PYTHON" -I -S "$ROOT/security/control.py" "$@"
-fi
-FORMAT=terminal QUIET=0 PROFILE=recommended MODULES=ssh,firewall,fail2ban,updates
+FORMAT=terminal QUIET=0 VERBOSE=0 PROFILE=recommended MODULES=ssh,firewall,fail2ban,updates
 ADMIN_USER='' SSH_PORT=keep SSH_ALLOW_USERS='' SSH_DISABLE_FORWARDING=no
 APP_TCP_PORTS='' APP_UDP_PORTS='' FIREWALL_REVIEWED=no STRICT_REVIEWED=no
 ROLLBACK_SECONDS=180 SECURITY_UPDATES=automatic SERVICE='' SERVICE_REVIEWED=no HEALTH_URL='' AGE_RECIPIENT=''
@@ -33,46 +29,18 @@ for module_file in "$ROOT"/modules/*/module.sh; do
     source "$module_file"
 done
 source "$ROOT/tui/menu.sh"
-help_text() {
-    cat <<'EOF'
-VPSFortify 0.1.0-alpha.1 — Linux VPS security controls and assessment
-Usage: vpsfortify [command] [options]
-
-audit | verify | status       Read-only assessment (default writes temporary reports only)
-plan                         Show proposed operations without changes
-harden                       Apply reviewed controls with independent rollback
-confirm                      Commit SSH/firewall transaction from a separate SSH login
-updates check|apply          Cached update assessment / explicit security upgrades
-recover assess|preserve|plan  Read-only assessment / local evidence / rebuild guidance
-backup list                  List local toolkit transactions
-rollback                     Restore --run-id (packages cannot be undone)
-monitor baseline|enable|disable|status
-report                       Current assessment in selected format
-scanner list|health          Inspect scanner registry and engine health
-scanner install ENGINE       Explicit scanner installation (requires approval and network flags)
-scanner update TARGET        Explicit vulnerability database update
-scanner scan                 Native quick assessment (external profiles require policy jobs)
-security show|validate|apply  Inspect/approve root-owned autonomous policy
-security run|report JOB       Run an approved job / display sanitized results
-security disable|revoke       Stop approved jobs / remove their service units
-security accounts-install|accounts-remove  Explicit dedicated-account lifecycle
-
-Options:
-  --profile recommended|strict|custom|audit
-  --config FILE              Strict key=value data; never executed
-  --module NAME[,NAME]       Select modules (audit or apply)
-  --format terminal|json|markdown|html
-  --dry-run                  Plan only; no state or configuration changes
-  --approve                  Approve reviewed changes; never bypasses access checks
-  --refresh                  Explicit metadata refresh for updates check
-  --run-id ID --token TOKEN  Transaction selection/connection confirmation
-  --quiet --verbose --no-color --non-interactive
-  --help --version
-
-Exit: 0 complete/pass, 1 execution/refusal, 2 failed findings, 3 incomplete assessment.
-Alpha: review documented limits; test hardening on disposable infrastructure first.
-EOF
-}
+source "$ROOT/core/help.sh"
+NONINTERACTIVE=0
+while (($#)); do
+    case $1 in
+        --quiet) QUIET=1 ;;
+        --verbose) VERBOSE=1 ;;
+        --no-color) ;;
+        --non-interactive) NONINTERACTIVE=1 ;;
+        *) break ;;
+    esac
+    shift
+done
 COMMAND=${1:-menu}
 [[ $# -eq 0 ]] || shift
 case $COMMAND in --help | -h)
@@ -80,20 +48,26 @@ case $COMMAND in --help | -h)
     exit 0
     ;;
 --version)
-    printf 'VPSFortify 0.1.0-alpha.1\n'
+    printf 'VPSFortify 0.1.0-alpha.2\n'
     exit 0
     ;;
 esac
+if [[ $COMMAND == security ]]; then
+    exec "$PYTHON" -I -S "$ROOT/security/control.py" "$@"
+fi
 SUBCOMMAND=
 if [[ ${1:-} != -* && -n ${1:-} ]]; then
     SUBCOMMAND=$1
     shift
 fi
 if [[ $COMMAND == scanner || $COMMAND == scan ]]; then
+    if [[ $COMMAND == scanner && -z $SUBCOMMAND && (${1:-} == --help || ${1:-} == -h) ]]; then
+        exec "$PYTHON" -I -S "$ROOT/scanning/cli.py" --help
+    fi
     [[ -n $SUBCOMMAND ]] || SUBCOMMAND=scan
     exec "$PYTHON" -I -S "$ROOT/scanning/cli.py" "$SUBCOMMAND" "$@"
 fi
-CONFIG='' MODULE_OVERRIDE='' MODULE_SET=0 NONINTERACTIVE=0
+CONFIG='' MODULE_OVERRIDE='' MODULE_SET=0
 while (($#)); do
     case $1 in
         --config | --profile | --module | --format | --run-id | --token)
@@ -131,18 +105,32 @@ while (($#)); do
             QUIET=1
             shift
             ;;
-        --no-color | --verbose) shift ;;
+        --no-color) shift ;;
+        --verbose)
+            VERBOSE=1
+            shift
+            ;;
         --non-interactive)
             NONINTERACTIVE=1
             shift
             ;;
         --help | -h)
-            help_text
+            help_text "$COMMAND" "$SUBCOMMAND"
             exit 0
             ;;
         *) die "Unknown option: $1" ;;
     esac
 done
+case $COMMAND in
+    audit | verify | status | report | plan | harden | confirm | rollback | menu)
+        [[ -z $SUBCOMMAND ]] || die "Unexpected argument for $COMMAND: $SUBCOMMAND; see $COMMAND --help"
+        ;;
+    updates) [[ -z $SUBCOMMAND || $SUBCOMMAND == check || $SUBCOMMAND == apply ]] || die 'Use updates check|apply' ;;
+    recover) [[ -z $SUBCOMMAND || $SUBCOMMAND == assess || $SUBCOMMAND == preserve || $SUBCOMMAND == plan ]] || die 'Use recover assess|preserve|plan' ;;
+    backup) [[ $SUBCOMMAND == list ]] || die 'Use backup list' ;;
+    monitor) [[ -z $SUBCOMMAND || $SUBCOMMAND == baseline || $SUBCOMMAND == enable || $SUBCOMMAND == disable || $SUBCOMMAND == status ]] || die 'Use monitor baseline|enable|disable|status' ;;
+    *) die "Unknown command: $COMMAND; see --help" ;;
+esac
 case $PROFILE in
     recommended | strict | audit) config_load "$ROOT/profiles/$PROFILE.conf" ;;
     custom) ;;

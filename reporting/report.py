@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Structured findings and escaped reports. Python standard library only."""
-import argparse
 import datetime as dt
 import html
 import json
 import sys
+import collections
+import shutil
+import textwrap
+import unicodedata
 
 FIELDS = ('id', 'category', 'risk', 'result', 'description', 'expected', 'observed',
           'verification', 'remediation', 'limitations')
@@ -20,36 +23,68 @@ def load(path):
     return dict(schema_version=1, generated_at=dt.datetime.now(dt.timezone.utc).isoformat(),
                 score=round(100 * earned / denominator) if denominator else None,
                 score_meaning='Weighted verified control coverage; not a probability of safety.',
-                weights=WEIGHTS, findings=findings)
+                weights=WEIGHTS, summary=dict(collections.Counter(f['result'] for f in findings)), findings=findings)
+
+
+def clean(value):
+    return ''.join(c if c in '\n\t' or (c.isprintable() and unicodedata.category(c) != 'Cf')
+                   else f'\\x{ord(c):02x}' for c in str(value))
+
+
+def markdown(value):
+    value = html.escape(clean(value), quote=False)
+    for character in ('\\', '`', '*', '_', '[', ']', '#', '|'):
+        value = value.replace(character, '\\' + character)
+    return value.replace('\n', '<br>').replace('\t', '    ')
 
 
 def render(data, fmt):
     if fmt == 'json':
         return json.dumps(data, indent=2, ensure_ascii=True)
-    title = f"VPSFortify — verified control coverage: {data['score']}/100"
-    note = ('Unknown, skipped and warning controls earn no points. Unsupported controls '
-            'are excluded from the denominator. This report does not establish system trust '
-            'or prove freedom from compromise. Critical failures always require review.')
+    score = f"{data['score']}/100" if data['score'] is not None else 'not assessed'
+    title = 'VPSFortify host assessment'
+    note = ('Weighted control coverage is not a measure of system trust. Unknown and skipped '
+            'checks earn no points; unsupported checks are excluded. Review evidence and limitations.')
+    counts = collections.Counter(f['result'] for f in data['findings'])
+    summary = '  '.join(f'{status} {counts[status]}' for status in
+                        ('PASS', 'FAIL', 'WARN', 'UNKNOWN', 'SKIP', 'UNSUPPORTED') if counts[status])
+    if not summary:
+        summary = 'No checks recorded'
     if fmt == 'html':
-        rows = []
-        for f in data['findings']:
-            rows.append('<tr>' + ''.join('<td>' + html.escape(str(f[k])) + '</td>' for k in FIELDS) + '</tr>')
-        return ('<!doctype html><html lang="en"><meta charset="utf-8">'
+        rows = ['<tr>' + ''.join('<td>' + html.escape(clean(f[k])) + '</td>' for k in FIELDS) + '</tr>'
+                for f in data['findings']]
+        return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width"><title>VPSFortify report</title>'
-                '<style>body{font:16px system-ui;margin:2rem;color:#18202b}table{border-collapse:collapse}'
-                'td,th{padding:.6rem;border:1px solid #bbb;vertical-align:top}th{background:#eef2f6}</style>'
-                f'<h1>{html.escape(title)}</h1><p>{note}</p><table><thead><tr>' +
-                ''.join('<th>' + k + '</th>' for k in FIELDS) + '</tr></thead><tbody>' +
-                ''.join(rows) + '</tbody></table></html>')
-    def clean(value):
-        return ''.join(c if c.isprintable() or c in '\n\t' else f'\\x{ord(c):02x}' for c in str(value))
-    lines = [title, '', note, '']
+                '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
+                '<style>body{font:16px system-ui;margin:2rem;color:#18202b}.table{overflow:auto}'
+                'table{border-collapse:collapse}td,th{padding:.6rem;border:1px solid #bbb;vertical-align:top;'
+                'white-space:pre-wrap;overflow-wrap:anywhere}th{background:#eef2f6}</style></head><body>'
+                f'<h1>{title}</h1><p>{html.escape(summary)}</p><p>Control coverage: {score}</p><p>{note}</p>'
+                '<div class="table"><table><thead><tr>' + ''.join('<th scope="col">' + k + '</th>' for k in FIELDS) +
+                '</tr></thead><tbody>' + ''.join(rows) + '</tbody></table></div></body></html>')
+    if fmt == 'markdown':
+        lines = ['# ' + title, '', summary, '', 'Control coverage: ' + score, '', note, '']
+        for f in data['findings']:
+            lines.extend([f"## {markdown(f['id'])} — {markdown(f['result'])}", '',
+                          f"{markdown(f['description'])} ({markdown(f['risk'])})", ''])
+            lines.extend(f'- **{key.capitalize()}:** {markdown(f[key])}' for key in FIELDS
+                         if key not in ('id', 'result', 'description'))
+            lines.append('')
+        return '\n'.join(lines)
+    width = max(32, min(120, shutil.get_terminal_size((88, 24)).columns))
+    lines = [title, '']
+    lines.extend(textwrap.wrap(summary, width))
+    lines.extend(['Control coverage: ' + score, ''])
     for f in data['findings']:
         f = {k: clean(v) for k, v in f.items()}
-        lines.extend([f"[{f['result']}] {f['id']} ({f['risk']}): {f['description']}",
-                      f"  Expected: {f['expected']}; observed: {f['observed']}",
-                      f"  Verification: {f['verification']}",
-                      f"  Remediation: {f['remediation']}", f"  Limitations: {f['limitations']}", ''])
+        heading = f"[{f['result']}] {f['id']}  {f['risk']}  {f['description']}"
+        lines.extend(textwrap.wrap(heading, width, subsequent_indent='  '))
+        for label, key in (('Observed', 'observed'), ('Expected', 'expected'),
+                           ('Evidence', 'verification'), ('Action', 'remediation'), ('Limits', 'limitations')):
+            content = f"  {label}: {f[key]}"
+            lines.extend(textwrap.wrap(content, width, subsequent_indent='    ') or [''])
+        lines.append('')
+    lines.extend(textwrap.wrap(note, width))
     return '\n'.join(lines)
 
 
@@ -68,7 +103,7 @@ def main():
     elif sys.argv[1] == 'exit':
         findings = load(sys.argv[2])['findings']
         raise SystemExit(2 if any(f['result'] == 'FAIL' for f in findings) else
-                         3 if any(f['result'] in {'UNKNOWN', 'WARN', 'UNSUPPORTED'} for f in findings) else 0)
+                         3 if any(f['result'] in {'UNKNOWN', 'WARN', 'SKIP', 'UNSUPPORTED'} for f in findings) else 0)
     elif sys.argv[1] == 'compare':
         before, after = load(sys.argv[2]), load(sys.argv[3])
         old = {f['id']: f for f in before['findings']}

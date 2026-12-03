@@ -2,8 +2,11 @@
 
 `vpsfortify --help` and `vpsfortify scanner --help` are the command references shipped
 with the executable. The default command opens the terminal menu; `--non-interactive`
-avoids interactive workflow entry. The TUI supports arrow navigation, optional whiptail
-and a numbered plain-terminal fallback. It displays plans before asking for approval.
+avoids interactive workflow entry. The TUI uses arrow or numbered navigation with a plain-terminal fallback.
+It groups assessment, profiles, preview, scanners, schedules, reports, recovery and diagnostics.
+Only implemented operations are selectable. Apply is labeled experimental and requires
+a typed confirmation before the CLI authorization and transaction checks.
+Each operation runs in a child process; configuration and approval cannot leak between selections.
 
 | Command | Purpose | Administrative authorization |
 |---|---|---|
@@ -54,3 +57,29 @@ A worker can forge its own findings; a report is never authorization to change t
 0 = completed/pass, 1 = execution error/refusal, 2 = failed findings, 3 = incomplete assessment
 for the native CLI. Security jobs report their own status plus actual service invocation/result.
 A stale successful report cannot certify the latest failed or still-running invocation.
+
+## Offline reference and completion
+
+Source installs include `man/vpsfortify.1` and `completions/vpsfortify.bash` under
+`/usr/local/lib/vpsfortify`. Read the manual with
+`man /usr/local/lib/vpsfortify/man/vpsfortify.1`; enable completion for the current
+shell with `source /usr/local/lib/vpsfortify/completions/vpsfortify.bash`.
+Completion lists static commands and local filenames; it never scans or requests sudo.
+
+## Compatibility notes
+
+Existing native commands and JSON finding fields are retained. `verify` and `status`
+remain assessment aliases, `report` generates a current assessment, and `scan` remains
+an alias for scanner dispatch. `scanner list` and `scanner health` still default to
+JSON; `--format terminal` adds a readable inventory. Inspection now reports metadata
+without executing scanner code. Consumers must handle `installed-unverified`,
+`not-inspected` and version-source fields; an installed binary does not establish readiness.
+
+Unused positional arguments now fail with exit 1 rather than being silently ignored.
+Native `SKIP` results now contribute to incomplete exit 3. `monitor baseline` and
+`monitor disable` now require `--approve` as persistent operations. Add that flag only
+after reviewing the intended state change. `--verbose` opts into per-check diagnostics;
+default terminal reports no longer repeat every finding on stderr. Output is plain by
+default, including when NO_COLOR is set. Global quiet/verbose/no-color/non-interactive
+flags may precede a command or follow a native command; scanner/security options are
+listed by their own contextual help. Their argparse usage errors retain exit 2 for compatibility.

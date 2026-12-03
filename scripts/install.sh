@@ -24,7 +24,7 @@ for parent in reversed([target.parent, *target.parent.parents]):
     s = parent.lstat()
     if stat.S_ISLNK(s.st_mode) or s.st_uid != 0 or s.st_mode & 0o022:
         raise SystemExit(f'Unsafe installation parent: {parent}')
-names = ['bin', 'core', 'adapters', 'modules', 'profiles', 'reporting', 'tui', 'scripts', 'scanning', 'security']
+names = ['bin', 'core', 'adapters', 'modules', 'profiles', 'reporting', 'tui', 'scripts', 'scanning', 'security', 'man', 'completions']
 for name in names:
     for p in [source / name, *(source / name).rglob('*')]:
         s = p.lstat()

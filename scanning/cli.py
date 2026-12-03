@@ -21,8 +21,9 @@ from process import environment, run
 def parser():
     p = argparse.ArgumentParser(prog='vpsfortify scanner')
     commands = p.add_subparsers(dest='action', required=True)
-    commands.add_parser('list')
-    commands.add_parser('health')
+    for name in ('list', 'health'):
+        q = commands.add_parser(name, help='Inspect dependency metadata without executing scanner code')
+        q.add_argument('--format', choices=('json', 'terminal'), default='json')
     q = commands.add_parser('install'); q.add_argument('engine', choices=REGISTRY); q.add_argument('--version'); q.add_argument('--approve', action='store_true'); q.add_argument('--allow-network', action='store_true')
     q = commands.add_parser('update'); q.add_argument('target', choices=('grype-db', 'clamav-db', 'rules')); q.add_argument('--approve', action='store_true'); q.add_argument('--allow-network', action='store_true')
     q = commands.add_parser('remove'); q.add_argument('engine', choices=REGISTRY); q.add_argument('--approve', action='store_true')
@@ -128,10 +129,9 @@ def update(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
-        if args.action == 'list':
-            print(json.dumps([dict(name=k, **detect(k), **v) for k, v in REGISTRY.items()], indent=2)); return 0
-        if args.action == 'health':
-            print(json.dumps([detect(k) for k in REGISTRY], indent=2)); return 0
+        if args.action in ('list', 'health'):
+            from inventory import inventory, render
+            print(render(inventory(), args.format)); return 0
         if args.action == 'install': print(json.dumps(install(args.engine, args.version, args.approve, args.allow_network), indent=2)); return 0
         if args.action == 'remove': remove(args.engine, args.approve); return 0
         if args.action == 'update': update(args); return 0
