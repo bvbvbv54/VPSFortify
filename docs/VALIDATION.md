@@ -50,5 +50,14 @@ accounting after deliberate quota/OOM failures. Production start limits were not
 The first hosted security VM run passed shell checks but exposed a missing executable
 bit on the Git-recorded CLI entry point. Windows-backed local files had masked that
 metadata defect. Entry-point/install/test script modes were corrected in Git; the full
-hosted security VM is rerun before tagging. Hosted quality checks already passed in
+hosted security VM then passed both quota fixtures, worker boundaries and removal. Hosted quality checks already passed in
 [the PR quality run](https://github.com/bvbvbv54/VPSFortify/actions/runs/47134849630).
+
+## Hosted release-candidate verification
+
+The final candidate code passed [quality checks](https://github.com/bvbvbv54/VPSFortify/actions/runs/47139013997)
+and [both isolated Ubuntu VM jobs](https://github.com/bvbvbv54/VPSFortify/actions/runs/47139013786).
+The security job ran all 61 tests and actual byte/inode EDQUOT, quota-disappearance,
+identity, filesystem, process/memory/cancellation and removal assertions. The native job
+repeated independent SSH confirmation, timed rollback, firewall/application health and
+reboot checks. These are disposable hosted CI guests, not a deployed real-VPS installation.
