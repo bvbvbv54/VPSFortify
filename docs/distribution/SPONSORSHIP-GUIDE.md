@@ -2,25 +2,40 @@
 
 ## Owner actions
 
-1. Create/verify a Debian account and a Debian Developer's keyring-compatible OpenPGP identity. The signing key must be controlled by the maintainer; do not send a private key to an agent or commit it.
-2. Follow the current [Mentors maintainer introduction](https://mentors.debian.net/intro-maintainers/) and [upload instructions](https://mentors.debian.net/). Configure `dput` for the current HTTPS Mentors target according to the live instructions; do not copy stale passwords or target settings from this document.
-3. Obtain and validate the final signed `.dsc` and `.changes` with `debsign` using the owner's key, then upload the signed source artifacts. This workspace's artifacts are unsigned and are not suitable for upload.
-4. File the ITP only after owner review, then upload the source to Mentors and file the RFS using the real ITP number and package URL.
-5. Monitor BTS and Mentors, answer review comments, upload a new signed revision as requested, and update the changelog truthfully.
+1. Confirm that the maintainer name and email in `debian/control` match the owner's Debian/Mentors identity.
+2. Create or verify the maintainer's Debian and Mentors accounts. Create or use an OpenPGP signing key controlled by the maintainer, then register its public key and fingerprint with Mentors. Never share the private key or passphrase.
+3. Build and inspect the final source package. Verify its checksums and use `debsign` locally to sign the `.dsc` and source `.changes` with the registered key. This workspace contains unsigned artifacts only.
+4. Configure `dput` using Mentors' current HTTPS instructions, upload the signed source `.changes`, and confirm the package appears on the maintainer's Mentors page. Keep the review bundle and the upload receipt.
+5. File the ITP from the owner's email after checking current WNPP/BTS state. Add the returned real bug number to a new changelog entry, rebuild and revalidate, then update Mentors with the signed revision.
+6. File the RFS against `sponsorship-requests` with the real ITP number, Mentors page, exact version and commit-specific CI evidence. Monitor the bug and respond to sponsor feedback.
 
-## Draft local dput target
+Debian's Developer's Reference says the first upload of a new source package must include binary packages for NEW review. A source-only artifact is useful for Mentors review, but the sponsor must ensure the eventual first archive upload includes the required binary package as well.
 
-Use the Mentors-documented target and account flow current at upload time. A local template may resemble:
+## HTTPS upload configuration
+
+The current [Mentors maintainer instructions](https://mentors.debian.net/intro-maintainers/) document this HTTPS target in `~/.dput.cf`:
 
 ```ini
 [mentors]
 fqdn = mentors.debian.net
-method = https
 incoming = /upload
+method = https
 allow_unsigned_uploads = 0
+progress_indicator = 2
+allowed_distributions = .*
 ```
 
-Verify the server's current configuration requirements before using this template; no credentials are stored here. `dput` must upload the source `.changes` only after every checksum, key fingerprint and artifact is reviewed by the owner.
+Verify the live instructions before use. Example owner-side commands, after downloading a final review bundle, are:
+
+```sh
+sha256sum -c SHA256SUMS
+debsign -k <registered-key-fingerprint> vpsfortify_<version>_source.changes
+gpg --verify vpsfortify_<version>.dsc
+gpg --verify vpsfortify_<version>_source.changes
+dput mentors vpsfortify_<version>_source.changes
+```
+
+The first command verifies the CI bundle; signing changes the `.dsc` and `.changes`, so verify those signatures after signing. Do not run these commands on unsigned or stale artifacts. `dput` must use the maintainer's own registered key. Keep signing material out of the repository and CI.
 
 ## Sponsor expectations and collaboration
 

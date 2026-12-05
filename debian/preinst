@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+    install)
+        if [ -e /usr/local/bin/vpsfortify ] || [ -L /usr/local/bin/vpsfortify ] || \
+           [ -e /usr/local/lib/vpsfortify ] || [ -L /usr/local/lib/vpsfortify ]; then
+            printf '%s\n' 'VPSFortify: refusing to install beside a standalone /usr/local installation. Review its state, remove that installation, then retry.' >&2
+            exit 1
+        fi
+        ;;
+    upgrade)
+        if ! command -v python3 >/dev/null 2>&1 || \
+           [ ! -r /usr/share/vpsfortify/scripts/package_guard.py ]; then
+            printf '%s\n' 'VPSFortify: cannot verify the installed version and its protected state; upgrade refused. Restore the current package dependencies or repair the installed package, then retry.' >&2
+            exit 1
+        fi
+        if python3 -I -S /usr/share/vpsfortify/scripts/package_guard.py; then
+            :
+        else
+            printf '%s\n' 'VPSFortify: upgrade refused because protected state needs review. The installed package remains available; resolve or preserve the transaction, then retry.' >&2
+            exit 1
+        fi
+        ;;
+esac
+
+exit 0

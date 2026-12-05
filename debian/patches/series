@@ -1,3 +1,4 @@
 0001-support-distro-managed-layout.patch
 0002-test-packaged-installation-in-disposable-vm.patch
 0003-test-security-boundary-support-distro-path.patch
+0004-exclude-logo-reference-from-source.patch

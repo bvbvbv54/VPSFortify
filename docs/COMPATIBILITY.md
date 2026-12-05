@@ -10,6 +10,10 @@
 | Containers / WSL | Useful unit tooling; insufficient for SSH, systemd and reboot guarantees |
 | OpenRC / non-systemd scanner isolation | Autonomous jobs unsupported; no unrestricted fallback |
 
+The Debian package declares Python 3.8 or newer. The upstream unit suite ran on Python 3.8;
+six root-filesystem tests were skipped because these WSL runs were not disposable marked test
+environments. This does not validate systemd, kernel isolation, quota or reboot behavior.
+
 Optional binaries must meet the ranges and resource floors in scanning/registry.json.
 ClamAV's current scan floor exceeds the 512 MiB aggregate tier and preflight refuses it.
 Quotas require ext4 usrquota and quota kernel support. Socket-activated SSH and unsupported

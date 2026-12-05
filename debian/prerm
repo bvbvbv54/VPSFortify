@@ -1,10 +1,12 @@
 #!/bin/sh
 set -eu
-PATH=/usr/sbin:/usr/bin:/sbin:/bin
-export PATH
-case "$1" in
-    remove|upgrade|deconfigure|failed-upgrade|disappear)
-        python3 -I -S /usr/share/vpsfortify/scripts/package_guard.py
+case "${1:-}" in
+    remove)
+        printf '%s\n' 'VPSFortify: package code will be removed. Administrator configuration, reports, backups and transaction records are retained; recovery timers may need VPSFortify reinstalled to run.' >&2
+        ;;
+    failed-upgrade)
+        printf '%s\n' 'VPSFortify: the installed version refused this upgrade. The upgrade remains stopped so its protected state can be reviewed.' >&2
+        exit 1
         ;;
 esac
 #DEBHELPER#

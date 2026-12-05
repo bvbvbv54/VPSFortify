@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+if [ "${1:-}" = purge ]; then
+    for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers /var/lib/vpsfortify-sandboxes /var/cache/vpsfortify-job-*; do
+        if [ -e "$path" ] || [ -L "$path" ]; then
+            printf 'VPSFortify: retained administrator data at %s; review recovery needs and remove it explicitly when no longer required.\n' "$path" >&2
+        fi
+    done
+fi
+
+#DEBHELPER#
+exit 0

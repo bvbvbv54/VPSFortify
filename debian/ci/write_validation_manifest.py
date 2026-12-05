@@ -1,0 +1,109 @@
+#!/usr/bin/python3
+"""Write a CI artifact manifest tied to the exact packaging revision."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def run(*args: str) -> str:
+    try:
+        result = subprocess.run(args, check=True, text=True, capture_output=True)
+    except (OSError, subprocess.CalledProcessError):
+        return "unavailable"
+    return result.stdout.strip()
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+root = Path(sys.argv[1]).resolve()
+root.mkdir(parents=True, exist_ok=True)
+logs = root / "logs"
+version = run("dpkg-parsechangelog", "-SVersion")
+deb_revision = version.rsplit("-", 1)[-1]
+upstream_version = version[: -(len(deb_revision) + 1)]
+source_sha = os.environ.get("GITHUB_SHA", "unknown")
+source_tag = (logs / "upstream-tag.txt").read_text().strip() if (logs / "upstream-tag.txt").exists() else "v0.1.0-alpha.2"
+source_tag_sha = (logs / "upstream-commit.txt").read_text().strip() if (logs / "upstream-commit.txt").exists() else "unverified"
+arch = run("dpkg", "--print-architecture")
+stages = {}
+for item in os.environ.get("VALIDATION_STAGES", "").split(";"):
+    if not item:
+        continue
+    name, outcome = item.split("=", 1)
+    status = {"success": "PASS", "failure": "FAIL", "cancelled": "BLOCKED", "skipped": "NOT TESTED"}.get(outcome, "NOT TESTED")
+    stages[name] = {"status": status, "workflow_outcome": outcome}
+
+build_logs = sorted(root.glob("logs/*.build"))
+tests = {"total": None, "skipped": None, "skip_reasons": []}
+for path in build_logs:
+    content = path.read_text(errors="replace")
+    match = re.search(r"Ran (\d+) tests? in", content)
+    if match:
+        tests["total"] = int(match.group(1))
+    skipped = re.search(r"OK \(skipped=(\d+)\)", content)
+    if skipped:
+        tests["skipped"] = int(skipped.group(1))
+        tests["skip_reasons"] = sorted(set(re.findall(r"skipped '([^']+)'", content)))
+if tests["total"] is not None and tests["skipped"] is not None:
+    tests["passed"] = tests["total"] - tests["skipped"]
+
+lintian_version = logs / "lintian/lintian.version"
+tool_versions = {
+    "dpkg-buildpackage": run("dpkg-buildpackage", "--version").splitlines()[0],
+    "dpkg-source": run("dpkg-source", "--version").splitlines()[0],
+    "sbuild": run("sbuild", "--version").splitlines()[0],
+    "autopkgtest": run("autopkgtest", "--version").splitlines()[0],
+    "reprotest": run("reprotest", "--version").splitlines()[0],
+    "diffoscope": run("diffoscope", "--version").splitlines()[0],
+    "lintian": lintian_version.read_text().strip() if lintian_version.exists() else "not-run",
+}
+artifact_files = []
+for path in sorted(root.rglob("*")):
+    if path.is_file() and path.name not in {"validation-manifest.json", "SHA256SUMS"}:
+        artifact_files.append({"path": path.relative_to(root).as_posix(), "size_bytes": path.stat().st_size, "sha256": sha256(path)})
+
+manifest = {
+    "schema_version": 1,
+    "git_commit": source_sha,
+    "upstream_release": {"tag": source_tag, "commit": source_tag_sha},
+    "source_package": "vpsfortify",
+    "debian_version": version,
+    "distribution": "experimental",
+    "build_architecture": arch,
+    "suite": "sid (unstable build environment)",
+    "tool_versions": tool_versions,
+    "validation_stages": stages,
+    "unit_tests": tests,
+    "process_exit_statuses": {
+        "lintian": (logs / "lintian/lintian.exit-status").read_text().strip() if (logs / "lintian/lintian.exit-status").exists() else None,
+        "lintian_container": (logs / "lintian/container.exit-status").read_text().strip() if (logs / "lintian/container.exit-status").exists() else None,
+    },
+    "reproducibility": {"status": stages.get("reprotest", {}).get("status", "NOT TESTED"), "variations": ["build_path", "environment"] if stages.get("reprotest", {}).get("status") == "PASS" else []},
+    "artifacts": artifact_files,
+    "known_limitations": [
+        "The candidate remains experimental alpha software.",
+        "Container tests do not establish systemd or kernel enforcement guarantees; those require the separate disposable VM stage.",
+        "ARM64 results are published in a separate workflow artifact.",
+        "The ARM64 job checks a native build, regression suite and CLI smoke test; it does not run the lifecycle or systemd/kernel VM suites.",
+        "The package is unsigned until the maintainer signs the source upload.",
+    ],
+}
+(root / "validation-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+sum_lines = []
+for path in sorted(root.rglob("*")):
+    if path.is_file() and path.name != "SHA256SUMS":
+        sum_lines.append(f"{sha256(path)}  {path.relative_to(root).as_posix()}")
+(root / "SHA256SUMS").write_text("\n".join(sum_lines) + "\n")

@@ -27,49 +27,80 @@ jobs:
           SOURCE_SHA: ${{ github.sha }}
           REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}.git
         run: |
+          set -Eeuo pipefail
           git init --object-format=sha256 .
           git remote add origin "$REPOSITORY_URL"
           git fetch --no-tags origin "$SOURCE_SHA"
           git checkout --detach FETCH_HEAD
       - name: Install Debian packaging and test tools
         run: |
+          set -Eeuo pipefail
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y build-essential debhelper dh-python devscripts dpkg-dev sbuild schroot autopkgtest reprotest diffoscope shellcheck shfmt debootstrap debian-archive-keyring python3-apt python3-debian python3-distro-info eatmydata lsof qemu-system-x86 qemu-utils cloud-image-utils openssh-client acl
       - name: Prepare a signed Debian unstable build chroot
         run: |
+          set -Eeuo pipefail
           sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg sid /srv/sid-amd64-sbuild https://deb.debian.org/debian
           sudo sbuild-adduser "$USER"
           sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-get update
       - name: Record optional scanner packages in the signed SID indexes
         run: |
-          sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-cache policy lynis grype aide clamav gitleaks yara-x osquery
-      - name: Build Debian source and binary packages
+          set -Eeuo pipefail
+          LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
+          mkdir -p "$LOG_DIR"
+          sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-cache policy lynis grype aide clamav gitleaks yara-x osquery | tee "$LOG_DIR/scanner-package-policy.txt"
+      - name: Check Debian CI helpers
+        id: packaging-helper-checks
         shell: bash
         run: |
+          set -Eeuo pipefail
+          bash -n debian/ci/offline_install.sh debian/ci/package_lifecycle.sh
+          shellcheck -x -P SCRIPTDIR -e SC1091,SC2034 debian/ci/offline_install.sh debian/ci/package_lifecycle.sh
+          python3 -c 'import ast; from pathlib import Path; ast.parse(Path("debian/ci/write_validation_manifest.py").read_text())'
+      - name: Build Debian source and binary packages
+        id: build-sid
+        shell: bash
+        run: |
+          set -Eeuo pipefail
           LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
           mkdir -p "$LOG_DIR"
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
           UPSTREAM_VERSION="${DEB_VERSION%-*}"
-          UPSTREAM_TAG="v$(printf '%s' "$UPSTREAM_VERSION" | tr '~' '-')"
+          RELEASE_VERSION="${UPSTREAM_VERSION%+ds1}"
+          UPSTREAM_TAG="v$(printf '%s' "$RELEASE_VERSION" | tr '~' '-')"
           git fetch --no-tags origin "refs/tags/${UPSTREAM_TAG}:refs/tags/${UPSTREAM_TAG}"
           test "$(git rev-parse "${UPSTREAM_TAG}^{commit}")" = 53462c81c236d83e4058d1dd73b5fda0bd5823243957b68d33cddc6ad5c7bed1
           ORIG_TAR="$RUNNER_TEMP/vpsfortify_${UPSTREAM_VERSION}.orig.tar.xz"
           SOURCE_ROOT="$RUNNER_TEMP/vpsfortify-${UPSTREAM_VERSION}"
           BUILD_DIR="$RUNNER_TEMP/vpsfortify-sbuild"
           mkdir -p "$SOURCE_ROOT" "$BUILD_DIR"
-          git archive --format=tar --prefix="vpsfortify-${UPSTREAM_VERSION}/" "${UPSTREAM_TAG}^{commit}" | xz -T1 -6 > "$ORIG_TAR"
+          git archive --format=tar --prefix="vpsfortify-${UPSTREAM_VERSION}/" "${UPSTREAM_TAG}^{commit}" -- . ':(exclude)docs/assets/vpsfortify.svg' | xz -T1 -6 > "$ORIG_TAR"
+          if tar -tJf "$ORIG_TAR" | grep -F 'docs/assets/vpsfortify.svg'; then
+            echo 'excluded AI-generated logo is present in the Debian orig archive' >&2
+            exit 1
+          fi
           tar -xJf "$ORIG_TAR" -C "$RUNNER_TEMP"
           cp -a "$GITHUB_WORKSPACE/debian" "$SOURCE_ROOT/debian"
-          (cd "$SOURCE_ROOT" && dpkg-buildpackage -S -d -us -uc) 2>&1 | tee "$LOG_DIR/source-build.log"
+          (cd "$SOURCE_ROOT" && dpkg-checkbuilddeps && dpkg-buildpackage -S -us -uc) 2>&1 | tee "$LOG_DIR/source-build.log"
           SOURCE_DSC="$RUNNER_TEMP/vpsfortify_${DEB_VERSION}.dsc"
           test -s "$SOURCE_DSC"
           BUILD_ARCH="$(dpkg --print-architecture)"
-          sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=sid-amd64-sbuild --dist=sid --no-run-lintian "$SOURCE_DSC" 2>&1 | tee "$LOG_DIR/sbuild.log"
+          sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=sid-amd64-sbuild --dist=sid --no-run-lintian "$SOURCE_DSC"
           test -s "$BUILD_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
           test -s "$BUILD_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.changes"
-      - name: Build and smoke-test on current Debian stable (Trixie)
+          SID_BUILD_LOGS=("$BUILD_DIR"/*.build)
+          test "${#SID_BUILD_LOGS[@]}" -gt 0
+          for build_log in "${SID_BUILD_LOGS[@]}"; do
+            test -s "$build_log"
+            grep -F 'Status: successful' "$build_log"
+          done
+          printf '%s\n' "$UPSTREAM_TAG" > "$LOG_DIR/upstream-tag.txt"
+          git rev-parse "${UPSTREAM_TAG}^{commit}" > "$LOG_DIR/upstream-commit.txt"
+      - name: Build on current Debian stable (Trixie)
+        id: build-trixie
         shell: bash
         run: |
+          set -Eeuo pipefail
           LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
           BUILD_ARCH="$(dpkg --print-architecture)"
@@ -79,104 +110,270 @@ jobs:
           sudo sbuild-adduser "$USER"
           sudo schroot -c trixie-amd64-sbuild --directory=/ -- apt-get update
           mkdir -p "$BUILD_DIR"
-          sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=trixie-amd64-sbuild --dist=trixie --no-run-lintian "$SOURCE_DSC" 2>&1 | tee "$LOG_DIR/sbuild-trixie.log"
+          sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=trixie-amd64-sbuild --dist=trixie --no-run-lintian "$SOURCE_DSC"
           test -s "$BUILD_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
-          sudo DEBIAN_FRONTEND=noninteractive autopkgtest --test-name=smoke "$SOURCE_DSC" -- schroot trixie-amd64-sbuild 2>&1 | tee "$LOG_DIR/autopkgtest-trixie-smoke.log"
-      - name: Check source package and package metadata
+          TRIXIE_BUILD_LOGS=("$BUILD_DIR"/*.build)
+          test "${#TRIXIE_BUILD_LOGS[@]}" -gt 0
+          for build_log in "${TRIXIE_BUILD_LOGS[@]}"; do
+            test -s "$build_log"
+            grep -F 'Status: successful' "$build_log"
+          done
+      - name: Run smoke autopkgtest on Debian stable (Trixie)
+        id: autopkgtest-trixie
         shell: bash
         run: |
+          set -Eeuo pipefail
+          LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
+          SOURCE_DSC="$RUNNER_TEMP/vpsfortify_$(dpkg-parsechangelog -SVersion).dsc"
+          sudo DEBIAN_FRONTEND=noninteractive autopkgtest --test-name=smoke "$SOURCE_DSC" -- schroot trixie-amd64-sbuild 2>&1 | tee "$LOG_DIR/autopkgtest-trixie-smoke.log"
+      - name: Install and smoke-test the package without network access
+        id: offline-package
+        shell: bash
+        run: |
+          set -Eeuo pipefail
           LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
-          SOURCE_DSC="$RUNNER_TEMP/vpsfortify_${DEB_VERSION}.dsc"
-          BINARY_DIR="$RUNNER_TEMP/vpsfortify-sbuild"
           BUILD_ARCH="$(dpkg --print-architecture)"
-          docker run --rm \
-            --mount "type=bind,source=$RUNNER_TEMP,target=/artifacts,readonly" \
-            --env DEB_VERSION="$DEB_VERSION" --env BUILD_ARCH="$BUILD_ARCH" debian:sid bash -ec '
-              apt-get update
-              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y lintian
-              lintian --fail-on error "/artifacts/vpsfortify_${DEB_VERSION}_source.changes" "/artifacts/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.changes"
-            ' 2>&1 | tee "$LOG_DIR/lintian.log"
-          REPRO_DIR="$RUNNER_TEMP/vpsfortify-reprotest"
-          mkdir -p "$REPRO_DIR"
-          sudo -u "$USER" -H reprotest --variations=build_path,environment "$SOURCE_DSC" -- schroot sid-amd64-sbuild 2>&1 | tee "$LOG_DIR/reprotest.log"
-      - name: Run the read-only autopkgtest in disposable SID schroot
+          UPSTREAM_VERSION="${DEB_VERSION%-*}"
+          UPSTREAM_VERSION="${UPSTREAM_VERSION%+ds1}"
+          CLI_VERSION="$(printf '%s' "$UPSTREAM_VERSION" | tr '~' '-')"
+          DEB_FILE="vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
+          docker build --file debian/ci/Dockerfile.offline --tag vpsfortify-debian-offline . 2>&1 | tee "$LOG_DIR/offline-image-build.log"
+          docker run --rm --network none \
+            --mount "type=bind,source=$RUNNER_TEMP/vpsfortify-sbuild,target=/artifacts,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/debian/ci/offline_install.sh,target=/test.sh,readonly" \
+            vpsfortify-debian-offline bash /test.sh "/artifacts/$DEB_FILE" "$CLI_VERSION" 2>&1 | tee "$LOG_DIR/offline-install.log"
+      - name: Run strict Lintian checks on source and binary changes
+        id: lintian
         shell: bash
         run: |
+          set -Eeuo pipefail
+          LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
+          DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
+          BUILD_ARCH="$(dpkg --print-architecture)"
+          SOURCE_DIR="$LOG_DIR/lintian"
+          mkdir -p "$SOURCE_DIR"
+          set +e
+          docker run --rm \
+            --mount "type=bind,source=$RUNNER_TEMP,target=/artifacts,readonly" \
+            --mount "type=bind,source=$SOURCE_DIR,target=/reports" \
+            --env DEB_VERSION="$DEB_VERSION" --env BUILD_ARCH="$BUILD_ARCH" \
+            debian:sid bash -ec '
+              apt-get update > /reports/lintian-setup.log 2>&1
+              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y lintian >> /reports/lintian-setup.log 2>&1
+              lintian --version > /reports/lintian.version 2>&1
+              dpkg-query -W lintian > /reports/lintian-package-version.txt
+              printf "%s\n" "lintian --display-info --fail-on error,warning /artifacts/vpsfortify_${DEB_VERSION}_source.changes /artifacts/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.changes" > /reports/lintian.command
+              dpkg-deb -f "/artifacts/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" Package Version Architecture > /reports/binary-package-identity.txt
+              printf "%s\n" "pending" > /reports/lintian.exit-status
+              set +e
+              lintian --display-info --fail-on error,warning "/artifacts/vpsfortify_${DEB_VERSION}_source.changes" "/artifacts/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.changes" > /reports/lintian.stdout 2> /reports/lintian.stderr
+              status=$?
+              set -e
+              printf "%s\n" "$status" > /reports/lintian.exit-status
+              {
+                printf "Lintian version: "; cat /reports/lintian.version
+                printf "Lintian package: "; cat /reports/lintian-package-version.txt
+                printf "Source version: %s\nBinary package: " "$DEB_VERSION"
+                cat /reports/binary-package-identity.txt
+                printf "Command: "; cat /reports/lintian.command
+                printf "Exit status: %s\n" "$status"
+                printf "%s\n" "--- stdout ---"
+                if [ -s /reports/lintian.stdout ]; then cat /reports/lintian.stdout; else printf "%s\n" "(no Lintian stdout)"; fi
+                printf "%s\n" "--- stderr ---"
+                if [ -s /reports/lintian.stderr ]; then cat /reports/lintian.stderr; else printf "%s\n" "(no Lintian stderr)"; fi
+                if [ "$status" -eq 0 ] && [ ! -s /reports/lintian.stdout ] && [ ! -s /reports/lintian.stderr ]; then
+                  printf "%s\n" "Result: Lintian ran successfully and reported no displayed tags."
+                elif [ "$status" -eq 0 ]; then
+                  printf "%s\n" "Result: Lintian ran successfully; inspect the displayed tags above."
+                else
+                  printf "%s\n" "Result: Lintian failed its configured gate."
+                fi
+              } > /reports/lintian.report.txt
+              exit "$status"
+            ' > "$LOG_DIR/lintian-container.log" 2>&1
+          LINTIAN_CONTAINER_STATUS=$?
+          set -e
+          if [ -f "$SOURCE_DIR/lintian.report.txt" ]; then cat "$SOURCE_DIR/lintian.report.txt"; else cat "$LOG_DIR/lintian-container.log"; fi
+          printf '%s\n' "$LINTIAN_CONTAINER_STATUS" > "$SOURCE_DIR/container.exit-status"
+          test -s "$SOURCE_DIR/lintian.version"
+          test -s "$SOURCE_DIR/lintian.command"
+          test -s "$SOURCE_DIR/lintian.exit-status"
+          test "$LINTIAN_CONTAINER_STATUS" -eq 0
+          test "$(cat "$SOURCE_DIR/lintian.exit-status")" = 0
+      - name: Compare builds across path and environment variations
+        id: reprotest
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
+          SOURCE_DSC="$RUNNER_TEMP/vpsfortify_$(dpkg-parsechangelog -SVersion).dsc"
+          sudo -u "$USER" -H reprotest --variations=build_path,environment "$SOURCE_DSC" -- schroot sid-amd64-sbuild 2>&1 | tee "$LOG_DIR/reprotest.log"
+      - name: Run the read-only autopkgtest in disposable SID schroot
+        id: autopkgtest-sid
+        shell: bash
+        run: |
+          set -Eeuo pipefail
           LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
           SOURCE_DSC="$RUNNER_TEMP/vpsfortify_$(dpkg-parsechangelog -SVersion).dsc"
           sudo DEBIAN_FRONTEND=noninteractive autopkgtest --test-name=smoke "$SOURCE_DSC" -- schroot sid-amd64-sbuild 2>&1 | tee "$LOG_DIR/autopkgtest-smoke.log"
       - name: Check package metadata and lifecycle in disposable Debian SID container
+        id: package-lifecycle
         shell: bash
         run: |
+          set -Eeuo pipefail
           LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
           BUILD_ARCH="$(dpkg --print-architecture)"
           DEB_FILE="vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
           docker run --rm --privileged \
             --mount "type=bind,source=$RUNNER_TEMP/vpsfortify-sbuild,target=/artifacts,readonly" \
-            --env DEB_FILE="$DEB_FILE" debian:sid bash -ec '
+            --mount "type=bind,source=$GITHUB_WORKSPACE/debian/ci/package_lifecycle.sh,target=/lifecycle.sh,readonly" \
+            --env DEB_FILE="$DEB_FILE" --env DEB_VERSION="$DEB_VERSION" --env BUILD_ARCH="$BUILD_ARCH" \
+            debian:sid bash -ec '
               apt-get update
-              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y piuparts adequate debsums debootstrap
+              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y adequate debsums
+              dpkg-query -W adequate debsums
+              DEBIAN_FRONTEND=noninteractive bash /lifecycle.sh "/artifacts/$DEB_FILE" "$DEB_VERSION" "$BUILD_ARCH"
+            ' 2>&1 | tee "$LOG_DIR/package-lifecycle.log"
+      - name: Run piuparts install and purge checks in disposable SID container
+        id: piuparts
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
+          DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
+          BUILD_ARCH="$(dpkg --print-architecture)"
+          DEB_FILE="vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
+          docker run --rm --privileged \
+            --mount "type=bind,source=$RUNNER_TEMP/vpsfortify-sbuild,target=/artifacts,readonly" \
+            --env DEB_FILE="$DEB_FILE" --env DEB_VERSION="$DEB_VERSION" --env BUILD_ARCH="$BUILD_ARCH" \
+            debian:sid bash -ec '
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y piuparts debootstrap
+              dpkg-query -W piuparts debootstrap
               piuparts --defaults debian --distribution sid --no-upgrade-test --warn-on-leftovers-after-purge "/artifacts/$DEB_FILE"
-              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y "/artifacts/$DEB_FILE"
-              adequate vpsfortify
-              debsums --silent vpsfortify
-              vpsfortify --version
-              mkdir -p /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef
-              printf "{\"status\":\"pending\"}\n" > /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef/manifest.json
-              chmod 0644 /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef/manifest.json
-              if DEBIAN_FRONTEND=noninteractive apt-get --reinstall install -y "/artifacts/$DEB_FILE"; then
-                echo "package lifecycle unexpectedly proceeded with a pending transaction" >&2
-                exit 1
-              fi
-              dpkg-query -s vpsfortify | grep -q "^Status: install ok installed$"
-              rm /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef/manifest.json
-              rmdir /var/lib/vpsfortify/runs/20261203T000000Z-0123456789abcdef
-              rmdir /var/lib/vpsfortify/runs
-              rmdir /var/lib/vpsfortify
-              DEBIAN_FRONTEND=noninteractive apt-get purge -y vpsfortify
-              if dpkg-query -s vpsfortify >/dev/null 2>&1; then exit 1; fi
-            ' 2>&1 | tee "$LOG_DIR/piuparts-lifecycle.log"
+            ' 2>&1 | tee "$LOG_DIR/piuparts.log"
       - name: Test the packaged CLI and lifecycle in a disposable Ubuntu VM
+        id: package-vm
         env:
           VM_PACKAGE_ONLY: '1'
           VM_MEMORY: '1024'
           VM_CPUS: '1'
         run: |
+          set -Eeuo pipefail
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
           BUILD_ARCH="$(dpkg --print-architecture)"
-          VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" bash tests/integration/vm.sh
+          VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" bash tests/integration/vm.sh 2>&1 | tee "$RUNNER_TEMP/vpsfortify-debian-logs/package-vm.log"
       - name: Collect unsigned review artifacts
         if: always()
         shell: bash
         run: |
+          set -Eeuo pipefail
           mkdir -p build/debian-review/logs
-          if [ -d "$RUNNER_TEMP/vpsfortify-debian-logs" ]; then cp --update=none "$RUNNER_TEMP"/vpsfortify-debian-logs/*.log build/debian-review/logs/ 2>/dev/null || true; fi
-          if [ -d "$RUNNER_TEMP/vpsfortify-sbuild" ]; then
-            for build_log in "$RUNNER_TEMP"/vpsfortify-sbuild/*.build; do
-              [ -f "$build_log" ] || continue
-              log_name="$(basename "$build_log" | tr ':' '-')"
-              cp --update=none "$build_log" "build/debian-review/logs/$log_name"
-            done
-          fi
-          if [ -d "$RUNNER_TEMP/vpsfortify-trixie-sbuild" ]; then
-            mkdir -p build/debian-review/trixie
-            cp --update=none "$RUNNER_TEMP"/vpsfortify-trixie-sbuild/*.deb build/debian-review/trixie/ 2>/dev/null || true
-            for build_log in "$RUNNER_TEMP"/vpsfortify-trixie-sbuild/*.build; do
-              [ -f "$build_log" ] || continue
-              log_name="trixie_$(basename "$build_log" | tr ':' '-')"
-              cp --update=none "$build_log" "build/debian-review/logs/$log_name"
-            done
-          fi
-          find "$RUNNER_TEMP" -maxdepth 2 -type f -name 'vpsfortify_*' ! -name '*.build' -exec cp --update=none {} build/debian-review/ \; || true
+          if [ -d "$RUNNER_TEMP/vpsfortify-debian-logs" ]; then cp -a "$RUNNER_TEMP/vpsfortify-debian-logs/." build/debian-review/logs/; fi
+          copy_matches() {
+            local destination=$1 directory=$2 pattern=$3 file
+            mkdir -p "$destination"
+            shopt -s nullglob
+            local matches=("$directory"/$pattern)
+            shopt -u nullglob
+            for file in "${matches[@]}"; do cp -a "$file" "$destination/"; done
+          }
+          copy_matches build/debian-review "$RUNNER_TEMP" 'vpsfortify_*.dsc'
+          copy_matches build/debian-review "$RUNNER_TEMP" 'vpsfortify_*.orig.tar.*'
+          copy_matches build/debian-review "$RUNNER_TEMP" 'vpsfortify_*.debian.tar.*'
+          copy_matches build/debian-review "$RUNNER_TEMP" 'vpsfortify_*_source.changes'
+          copy_matches build/debian-review "$RUNNER_TEMP" 'vpsfortify_*_source.buildinfo'
+          copy_matches build/debian-review/sid "$RUNNER_TEMP/vpsfortify-sbuild" 'vpsfortify_*.deb'
+          copy_matches build/debian-review/sid "$RUNNER_TEMP/vpsfortify-sbuild" 'vpsfortify_*.changes'
+          copy_matches build/debian-review/sid "$RUNNER_TEMP/vpsfortify-sbuild" 'vpsfortify_*.buildinfo'
+          copy_matches build/debian-review/logs/sid "$RUNNER_TEMP/vpsfortify-sbuild" '*.build'
+          copy_matches build/debian-review/trixie "$RUNNER_TEMP/vpsfortify-trixie-sbuild" 'vpsfortify_*.deb'
+          copy_matches build/debian-review/logs/trixie "$RUNNER_TEMP/vpsfortify-trixie-sbuild" '*.build'
+          VALIDATION_STAGES="packaging-helper-checks=${{ steps.packaging-helper-checks.outcome }};build-sid=${{ steps.build-sid.outcome }};build-trixie=${{ steps.build-trixie.outcome }};autopkgtest-trixie=${{ steps.autopkgtest-trixie.outcome }};offline-package=${{ steps.offline-package.outcome }};lintian=${{ steps.lintian.outcome }};reprotest=${{ steps.reprotest.outcome }};autopkgtest-sid=${{ steps.autopkgtest-sid.outcome }};package-lifecycle=${{ steps.package-lifecycle.outcome }};piuparts=${{ steps.piuparts.outcome }};package-vm=${{ steps.package-vm.outcome }}" \
+            python3 debian/ci/write_validation_manifest.py build/debian-review
       - name: Upload unsigned review artifacts for CI inspection
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: debian-unstable-unsigned-review-build
           path: build/debian-review/**
+          if-no-files-found: warn
+          retention-days: 14
+  debian-arm64:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Fetch exact candidate commit
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          set -Eeuo pipefail
+          git init --object-format=sha256 .
+          git remote add origin "$REPOSITORY_URL"
+          git fetch --no-tags origin "$SOURCE_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Install native ARM64 packaging tools
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y build-essential debhelper dh-python devscripts dpkg-dev sbuild schroot autopkgtest debootstrap debian-archive-keyring shellcheck shfmt
+      - name: Build and smoke-test package on native Debian ARM64
+        id: build-arm64
+        run: |
+          set -Eeuo pipefail
+          LOG_DIR="$RUNNER_TEMP/arm64-review/logs"
+          BUILD_DIR="$RUNNER_TEMP/arm64-review/build"
+          mkdir -p "$LOG_DIR" "$BUILD_DIR"
+          version="$(dpkg-parsechangelog -SVersion)"
+          arch="$(dpkg --print-architecture)"
+          [[ "$arch" == arm64 ]]
+          release_version="${version%-*}"
+          upstream_version="${release_version%+ds1}"
+          tag="v$(printf '%s' "$upstream_version" | tr '~' '-')"
+          git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+          test "$(git rev-parse "${tag}^{commit}")" = 53462c81c236d83e4058d1dd73b5fda0bd5823243957b68d33cddc6ad5c7bed1
+          printf '%s\n' "$tag" > "$LOG_DIR/upstream-tag.txt"
+          git rev-parse "${tag}^{commit}" > "$LOG_DIR/upstream-commit.txt"
+          orig="$RUNNER_TEMP/vpsfortify_${release_version}.orig.tar.xz"
+          source_root="$RUNNER_TEMP/vpsfortify-${release_version}"
+          git archive --format=tar --prefix="vpsfortify-${release_version}/" "${tag}^{commit}" -- . ':(exclude)docs/assets/vpsfortify.svg' | xz -T1 -6 > "$orig"
+          tar -xJf "$orig" -C "$RUNNER_TEMP"
+          cp -a debian "$source_root/debian"
+          (cd "$source_root" && dpkg-checkbuilddeps && dpkg-buildpackage -S -us -uc) 2>&1 | tee "$LOG_DIR/source-build.log"
+          dsc="$RUNNER_TEMP/vpsfortify_${version}.dsc"
+          sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg sid /srv/sid-arm64-sbuild https://deb.debian.org/debian 2>&1 | tee "$LOG_DIR/chroot-create.log"
+          sudo sbuild-adduser "$USER"
+          sudo schroot -c sid-arm64-sbuild --directory=/ -- apt-get update 2>&1 | tee "$LOG_DIR/chroot-update.log"
+          sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=sid-arm64-sbuild --dist=sid --no-run-lintian "$dsc" 2>&1 | tee "$LOG_DIR/sbuild-console.log"
+          test -s "$BUILD_DIR/vpsfortify_${version}_arm64.deb"
+          native_logs=("$BUILD_DIR"/*.build)
+          test "${#native_logs[@]}" -gt 0
+          for native_log in "${native_logs[@]}"; do
+            test -s "$native_log"
+            grep -F 'Status: successful' "$native_log"
+            cp -a "$native_log" "$LOG_DIR/"
+          done
+          sudo DEBIAN_FRONTEND=noninteractive autopkgtest --test-name=smoke "$dsc" -- schroot sid-arm64-sbuild 2>&1 | tee "$LOG_DIR/autopkgtest-smoke.log"
+          cp -a "$dsc" "$orig" "$RUNNER_TEMP"/vpsfortify_${version}.debian.tar.* "$RUNNER_TEMP"/vpsfortify_${version}*buildinfo "$RUNNER_TEMP"/vpsfortify_${version}*changes "$BUILD_DIR"/*.deb "$BUILD_DIR"/*.buildinfo "$BUILD_DIR"/*.changes "$RUNNER_TEMP/arm64-review/"
+      - name: Write ARM64 evidence checksums
+        if: always()
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/arm64-review/logs"
+          if [ -d "$RUNNER_TEMP/arm64-review/build" ]; then cp -a "$RUNNER_TEMP/arm64-review/build/." "$RUNNER_TEMP/arm64-review/logs/"; fi
+          VALIDATION_STAGES="build-arm64=${{ steps.build-arm64.outcome }}" \
+            python3 debian/ci/write_validation_manifest.py "$RUNNER_TEMP/arm64-review"
+      - name: Upload ARM64 validation evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: debian-arm64-validation
+          path: ${{ runner.temp }}/arm64-review/**
           if-no-files-found: warn
           retention-days: 14

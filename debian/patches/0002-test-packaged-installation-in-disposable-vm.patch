@@ -67,12 +67,23 @@ index dd75ef0..c546fc7 100755
 +    exit 1
 +fi
 +dpkg-query -s vpsfortify | grep -q '^Status: install ok installed$'
-+rm "/var/lib/vpsfortify/runs/$run_id/manifest.json"
-+rmdir "/var/lib/vpsfortify/runs/$run_id"
++sed -i 's/"pending"/"committed"/' "/var/lib/vpsfortify/runs/$run_id/manifest.json"
++chmod 0600 "/var/lib/vpsfortify/runs/$run_id/manifest.json"
++DEBIAN_FRONTEND=noninteractive apt-get --reinstall install -y /var/tmp/vpsfortify.deb
++dpkg-query -s vpsfortify | grep -q '^Status: install ok installed$'
++sed -i 's/"committed"/"pending"/' "/var/lib/vpsfortify/runs/$run_id/manifest.json"
++chmod 0600 "/var/lib/vpsfortify/runs/$run_id/manifest.json"
++pending_hash=$(sha256sum "/var/lib/vpsfortify/runs/$run_id/manifest.json" | cut -d' ' -f1)
++DEBIAN_FRONTEND=noninteractive apt-get remove -y vpsfortify
++[[ ! -e /usr/bin/vpsfortify && ! -e /usr/share/vpsfortify ]]
++[[ -f "/var/lib/vpsfortify/runs/$run_id/manifest.json" ]]
++[[ $(sha256sum "/var/lib/vpsfortify/runs/$run_id/manifest.json" | cut -d' ' -f1) == "$pending_hash" ]]
++DEBIAN_FRONTEND=noninteractive apt-get install -y /var/tmp/vpsfortify.deb
 +DEBIAN_FRONTEND=noninteractive apt-get purge -y vpsfortify
 +[[ ! -e /usr/bin/vpsfortify && ! -e /usr/share/vpsfortify ]]
 +[[ -d /var/lib/vpsfortify-workers && -f /etc/vpsfortify/autonomous.json ]]
-+printf 'PASS: Debian package install, read-only commands, scanner boundary and quota checks, pending-state refusal, purge and protected-state retention in disposable VM\n'
++[[ -f "/var/lib/vpsfortify/runs/$run_id/manifest.json" ]]
++printf 'PASS: Debian package install, read-only commands, scanner boundary and quota checks, guarded upgrade, allowed removal, purge and retained recovery state in disposable VM\n'
 +GUEST
 +    exit 0
 +fi

@@ -1,4 +1,4 @@
-vpsfortify (0.1.0~alpha.2-1) unstable; urgency=medium
+vpsfortify (0.1.0~alpha.2+ds1-1) experimental; urgency=medium
 
   * Prepare Debian packaging for upstream alpha.2; no ITP has been filed or
     assigned.
@@ -6,7 +6,12 @@ vpsfortify (0.1.0~alpha.2-1) unstable; urgency=medium
   * Leave account, quota, scan and hardening setup administrator-owned.
   * Disable upstream executable downloads in the packaged installation.
   * Add a Debian patch for the distribution-managed filesystem layout.
-  * Refuse package lifecycle operations while protected state is pending.
-  * Build for Linux architectures because runtime dependencies include systemd.
+  * Refuse upgrades in both the pre-unpack and dpkg failed-upgrade paths when
+    protected state requires the installed code; allow removal and retain
+    administrator-owned recovery data with a warning.
+  * Exclude the AI-generated logo from the repacked Debian source archive.
+  * Target experimental while the privileged upstream remains an alpha release.
+  * Build for Linux architectures because supported runtime behavior is Linux-specific.
+  * Set the Python runtime minimum to 3.8, exercised by the upstream unit suite.
 
- -- Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>  Thu, 03 Dec 2026 22:06:51 +0100
+ -- Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>  Sat, 05 Dec 2026 02:24:56 +0100

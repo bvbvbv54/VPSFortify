@@ -3,7 +3,11 @@
 VPSFortify is not in the official Debian or Ubuntu archives. The experimental upstream
 release and the Debian packaging initiative have separate acceptance criteria.
 
-The packaging work uses a separate `packaging/debian` branch. Its candidate layout places
+The packaging work uses a separate `packaging/debian` branch and initially targets Debian
+experimental because the upstream remains alpha and includes privileged recovery behavior.
+That suite choice follows maintainer judgment and Developer's Reference guidance; it is not
+a mandatory policy rule. A later move to unstable requires sponsor review and explicit
+maintainer approval. Its candidate layout places
 architecture-independent code in `/usr/share/vpsfortify`, the command in `/usr/bin`,
 configuration under `/etc/vpsfortify` and private state under `/var/lib`. Installation
 must not provision accounts, enable scanners or harden the host through maintainer scripts.

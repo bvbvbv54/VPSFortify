@@ -1,0 +1,14 @@
+Description: Remove the logo reference from the repacked Debian source README
+ The AI-generated logo is excluded from the Debian orig archive because its
+ copyright status is not established sufficiently for archive review.
+Author: Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>
+Forwarded: not-needed
+
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -3,3 +3,1 @@
+ **Linux host auditing, hardening and recovery.**
+-
+-<img src="docs/assets/vpsfortify.svg" width="80" alt="VPSFortify shield and recovery arrow">
+ [![VM tests](https://github.com/bvbvbv54/VPSFortify/actions/workflows/vm.yml/badge.svg)](https://github.com/bvbvbv54/VPSFortify/actions/workflows/vm.yml)

@@ -6,7 +6,7 @@ No Ubuntu package exists today. Launchpad's official primary archive API returne
 
 1. First obtain Debian archive acceptance and maintain a Debian source package.
 2. Confirm the current Ubuntu development series and archive package status in Launchpad.
-3. Debian packages in unstable normally flow through Ubuntu's automatic import/sync process while eligible. If a new Debian package misses Ubuntu's Debian Import Freeze (DIF), consult Ubuntu's current new-package and sync guidance and request a manual sync through Launchpad only if the release team permits it.
+3. Debian packages newly accepted in unstable may be automatically synced before Ubuntu's Debian Import Freeze (DIF). An experimental-only Debian upload does not enter that automatic path; VPSFortify must first be accepted in unstable. If the package misses DIF, consult current Ubuntu sync guidance and request a manual sync through Launchpad only if the release team permits it.
 4. Ubuntu archive administrators review new package publication; target Universe initially. Ubuntu Main would require a separate Main Inclusion Review and is not implied by Universe.
 5. Validate Ubuntu build dependencies, autopkgtests and package behavior on the actual target release before proposing synchronization. Do not promise retroactive inclusion in an existing LTS.
 
