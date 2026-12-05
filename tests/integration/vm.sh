@@ -144,10 +144,10 @@ QEMU_PID=$!
 SSH=(ssh -F /dev/null -i "$VM_DIR/key" -p "$VM_SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$VM_DIR/known_hosts" -o ConnectTimeout=3 -o ControlMaster=no -o ControlPath=none vfadmin@127.0.0.1)
 ready=0
 VM_READY_ATTEMPTS=${VM_READY_ATTEMPTS:-150}
-[[ $VM_READY_ATTEMPTS =~ ^[0-9]+$ ]] && ((VM_READY_ATTEMPTS > 0 && VM_READY_ATTEMPTS <= 1800)) || {
+if [[ ! $VM_READY_ATTEMPTS =~ ^[1-9][0-9]*$ ]] || ((VM_READY_ATTEMPTS > 1800)); then
     printf 'VM_READY_ATTEMPTS must be between 1 and 1800\n' >&2
     exit 2
-}
+fi
 printf 'guest_ready_timeout_seconds=%s virtualization=%s\n' "$((VM_READY_ATTEMPTS * 2))" "$VM_VIRTUALIZATION"
 for ((attempt = 0; attempt < VM_READY_ATTEMPTS; attempt++)); do
     if ! grep -q VPSFORTIFY_GUEST_READY "$VM_DIR/console.log"; then
