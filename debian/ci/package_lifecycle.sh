@@ -208,12 +208,18 @@ for path in /usr/bin/vpsfortify /usr/share/vpsfortify "/var/lib/vpsfortify/runs/
         printf 'absent %s\n' "$path"
     fi
 done
-audit_after_purge=$(dpkg --audit)
+if audit_after_purge=$(dpkg --audit 2>&1); then
+    audit_after_purge_status=0
+else
+    audit_after_purge_status=$?
+fi
+printf 'dpkg_audit_after_purge_exit=%s\n' "$audit_after_purge_status"
 if [[ -n $audit_after_purge ]]; then
     printf 'dpkg audit after purge:\n%s\n' "$audit_after_purge" >&2
 fi
 [[ ! -e /usr/bin/vpsfortify && ! -e /usr/share/vpsfortify ]]
 [[ -f "/var/lib/vpsfortify/runs/$run_id/manifest.json" ]]
+[[ $audit_after_purge_status == 0 ]]
 [[ -z $audit_after_purge ]]
 [[ $controls_before == "$(snapshot_controls)" ]]
 
