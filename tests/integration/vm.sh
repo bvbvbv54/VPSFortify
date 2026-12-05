@@ -151,6 +151,12 @@ fi
 printf 'guest_ready_timeout_seconds=%s virtualization=%s\n' "$((VM_READY_ATTEMPTS * 2))" "$VM_VIRTUALIZATION"
 for ((attempt = 0; attempt < VM_READY_ATTEMPTS; attempt++)); do
     if ! grep -q VPSFORTIFY_GUEST_READY "$VM_DIR/console.log"; then
+        if grep -Fq 'Dependency failed for boot-efi.mount' "$VM_DIR/console.log" &&
+            grep -Fq 'Emergency Mode' "$VM_DIR/console.log"; then
+            printf 'Guest entered emergency mode because the cloud image EFI UUID was unavailable.\n' >&2
+            tail -30 "$VM_DIR/console.log" >&2 || true
+            exit 1
+        fi
         kill -0 "$QEMU_PID" || {
             tail -60 "$VM_DIR/console.log"
             exit 1
