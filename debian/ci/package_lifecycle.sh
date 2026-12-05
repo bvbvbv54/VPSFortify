@@ -78,8 +78,18 @@ grep -F 'refusing to install beside a standalone /usr/local installation' "$work
 grep -F 'synthetic standalone install' /usr/local/lib/vpsfortify/fixture
 rm -- /usr/local/bin/vpsfortify /usr/local/lib/vpsfortify/fixture
 rmdir /usr/local/lib/vpsfortify
-[[ -z $(dpkg --audit) ]]
-[[ $controls_before == "$(snapshot_controls)" ]]
+audit_output=$(dpkg --audit)
+if [[ -n $audit_output ]]; then
+    printf 'dpkg audit after the refused standalone-conflict install:\n%s\n' "$audit_output" >&2
+    dpkg-query -W -f='candidate_status=${Status} candidate_version=${Version}\n' vpsfortify >&2 || true
+    exit 1
+fi
+controls_after=$(snapshot_controls)
+if [[ $controls_before != "$controls_after" ]]; then
+    printf '%s\n' 'protected controls changed during the refused standalone-conflict install' >&2
+    diff -u <(printf '%s\n' "$controls_before") <(printf '%s\n' "$controls_after") >&2 || true
+    exit 1
+fi
 
 apt-get install -y "$work/vpsfortify-synthetic-predecessor.deb"
 [[ $(dpkg-query -W -f='${Version}' vpsfortify) == "$fixture_version" ]]

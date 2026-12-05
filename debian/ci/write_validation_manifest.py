@@ -51,6 +51,8 @@ build_logs = sorted(root.rglob("*.build"))
 tests = {"total": None, "skipped": None, "skip_reasons": []}
 evidence_read_errors = []
 for path in build_logs:
+    if not path.is_file():
+        continue
     try:
         content = path.read_text(errors="replace")
     except OSError as error:
