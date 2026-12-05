@@ -26,7 +26,9 @@ snapshot_controls() {
     done
     if command -v nft >/dev/null 2>&1; then nft list ruleset; fi
     if [[ -d /run/systemd/system ]]; then
-        systemctl list-units --type=service --state=running --no-legend
+        # Package transactions can start and stop transient helpers; compare
+        # persistent unit configuration, not the momentary active-service set.
+        systemctl list-unit-files --no-legend | awk '$1 ~ /\.(service|timer|slice)$/ { print }'
     fi
 }
 controls_before=$(snapshot_controls)
@@ -221,6 +223,11 @@ fi
 [[ -f "/var/lib/vpsfortify/runs/$run_id/manifest.json" ]]
 [[ $audit_after_purge_status == 0 ]]
 [[ -z $audit_after_purge ]]
-[[ $controls_before == "$(snapshot_controls)" ]]
+controls_after=$(snapshot_controls)
+if [[ $controls_before != "$controls_after" ]]; then
+    printf '%s\n' 'package lifecycle changed protected host configuration, accounts, firewall rules, or persistent unit files' >&2
+    diff -u <(printf '%s\n' "$controls_before") <(printf '%s\n' "$controls_after") >&2 || true
+    exit 1
+fi
 
 printf 'PASS: synthetic predecessor upgrade refusal/recovery, standalone coexistence refusal, remove and purge with retained recovery state\n'
