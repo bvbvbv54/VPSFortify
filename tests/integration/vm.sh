@@ -281,7 +281,14 @@ printf 'resource_test_temp_after='; df -B1 /tmp | tail -1
 for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers; do
     [[ ! -e $path ]] || { printf 'Read-only package command created toolkit state: %s\n' "$path" >&2; exit 1; }
 done
-[[ $before == "$(snapshot)" ]]
+after_audit=$(snapshot)
+if [[ $before != "$after_audit" ]]; then
+    printf '%s\n' "$before" > /var/tmp/vpsfortify-before-audit.txt
+    printf '%s\n' "$after_audit" > /var/tmp/vpsfortify-after-audit.txt
+    diff -u /var/tmp/vpsfortify-before-audit.txt /var/tmp/vpsfortify-after-audit.txt >&2 || true
+    printf 'Installed read-only audit unexpectedly changed protected host controls\n' >&2
+    exit 1
+fi
 sudo touch /vpsfortify-disposable
 sudo python3 -I -S /opt/tests/integration/quota_fixture.py
 sudo python3 -I -S /opt/tests/integration/security_boundary.py
