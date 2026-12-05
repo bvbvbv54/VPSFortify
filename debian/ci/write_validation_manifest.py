@@ -116,7 +116,7 @@ for name, path in vm_logs.items():
     vm_environments[name] = {
         "status": "PASS" if passed else "BLOCKED" if blocked_for_efi or blocked_for_tcg_timeout else "FAIL",
         "evidence": path.relative_to(root).as_posix(),
-        **({"block_reason": "ARM64 cloud guest did not finish readiness within the QEMU TCG timeout; native ARM64 build and autopkgtest remain separate evidence."} if blocked_for_tcg_timeout else {}),
+        **({"block_reason": "ARM64 cloud guest did not finish readiness within the configured QEMU TCG timeout; native ARM64 build and autopkgtest remain separate evidence."} if blocked_for_tcg_timeout else {}),
         **({"block_reason": "ARM64 cloud guest reached emergency mode because its EFI partition UUID was unavailable."} if blocked_for_efi else {}),
         **metadata,
     }

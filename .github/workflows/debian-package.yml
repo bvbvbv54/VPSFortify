@@ -418,7 +418,7 @@ jobs:
           LOG_DIR="$RUNNER_TEMP/arm64-review/logs"
           BUILD_DIR="$RUNNER_TEMP/arm64-review"
           version="$(dpkg-parsechangelog -SVersion)"
-          VM_DEB_PATH="$BUILD_DIR/vpsfortify_${version}_arm64.deb" VM_DISTRO=debian-sid VM_ARCH=arm64 VM_PACKAGE_ONLY=1 VM_MEMORY=1536 VM_READY_ATTEMPTS=900 VM_CONSOLE_LOG="$LOG_DIR/package-vm-sid-arm64-console.log" bash tests/integration/vm.sh 2>&1 | tee "$LOG_DIR/package-vm-sid-arm64.log"
+          VM_DEB_PATH="$BUILD_DIR/vpsfortify_${version}_arm64.deb" VM_DISTRO=debian-sid VM_ARCH=arm64 VM_PACKAGE_ONLY=1 VM_MEMORY=1536 VM_READY_ATTEMPTS=1800 VM_CONSOLE_LOG="$LOG_DIR/package-vm-sid-arm64-console.log" bash tests/integration/vm.sh 2>&1 | tee "$LOG_DIR/package-vm-sid-arm64.log"
       - name: Classify ARM64 guest boot result
         if: always()
         env:
@@ -436,7 +436,8 @@ jobs:
             exit 0
           fi
           if grep -Fq 'GUEST_READINESS_TIMEOUT virtualization=QEMU-TCG' "$PLAIN_LOG"; then
-            printf '%s\n' '::warning::BLOCKED: the ARM64 guest did not complete cloud-init readiness within 1800 seconds under QEMU TCG; native ARM64 build and autopkgtest results remain separately recorded.'
+            timeout_seconds="$(sed -n 's/.*GUEST_READINESS_TIMEOUT virtualization=QEMU-TCG timeout_seconds=\([0-9][0-9]*\).*/\1/p' "$PLAIN_LOG" | tail -1)"
+            printf '::warning::BLOCKED: the ARM64 guest did not complete readiness within %s seconds under QEMU TCG; native ARM64 build and autopkgtest results remain separate.\n' "$timeout_seconds"
             exit 0
           fi
           printf 'ARM64 guest test failed outside the known guest-image EFI boot limitation (outcome=%s).\n' "$ARM64_VM_OUTCOME" >&2
