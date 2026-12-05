@@ -35,6 +35,7 @@ version = run("dpkg-parsechangelog", "-SVersion")
 deb_revision = version.rsplit("-", 1)[-1]
 upstream_version = version[: -(len(deb_revision) + 1)]
 source_sha = os.environ.get("GITHUB_SHA", "unknown")
+ansi_escape = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 source_tag = (logs / "upstream-tag.txt").read_text().strip() if (logs / "upstream-tag.txt").exists() else "v0.1.0-alpha.2"
 source_tag_sha = (logs / "upstream-commit.txt").read_text().strip() if (logs / "upstream-commit.txt").exists() else "unverified"
 arch = run("dpkg", "--print-architecture")
@@ -43,13 +44,18 @@ for item in os.environ.get("VALIDATION_STAGES", "").split(";"):
     if not item:
         continue
     name, outcome = item.split("=", 1)
-    status = {"success": "PASS", "failure": "FAIL", "cancelled": "BLOCKED", "skipped": "NOT TESTED"}.get(outcome, "NOT TESTED")
+    status = {"success": "PASS", "failure": "FAIL", "blocked": "BLOCKED", "cancelled": "BLOCKED", "skipped": "NOT TESTED"}.get(outcome, "NOT TESTED")
     stages[name] = {"status": status, "workflow_outcome": outcome}
 
-build_logs = sorted(root.glob("logs/*.build"))
+build_logs = sorted(root.rglob("*.build"))
 tests = {"total": None, "skipped": None, "skip_reasons": []}
+evidence_read_errors = []
 for path in build_logs:
-    content = path.read_text(errors="replace")
+    try:
+        content = path.read_text(errors="replace")
+    except OSError as error:
+        evidence_read_errors.append({"path": path.relative_to(root).as_posix(), "error": str(error)})
+        continue
     match = re.search(r"Ran (\d+) tests? in", content)
     if match:
         tests["total"] = int(match.group(1))
@@ -65,8 +71,8 @@ tool_versions = {
     "dpkg-buildpackage": run("dpkg-buildpackage", "--version").splitlines()[0],
     "dpkg-source": run("dpkg-source", "--version").splitlines()[0],
     "sbuild": run("sbuild", "--version").splitlines()[0],
-    "autopkgtest": run("autopkgtest", "--version").splitlines()[0],
-    "reprotest": run("reprotest", "--version").splitlines()[0],
+    "autopkgtest": run("dpkg-query", "-W", "-f=${Version}", "autopkgtest"),
+    "reprotest": run("dpkg-query", "-W", "-f=${Version}", "reprotest"),
     "diffoscope": run("diffoscope", "--version").splitlines()[0],
     "lintian": lintian_version.read_text().strip() if lintian_version.exists() else "not-run",
 }
@@ -81,19 +87,31 @@ for name, path in vm_logs.items():
     if not path.exists():
         vm_environments[name] = {"status": "NOT TESTED", "evidence": None}
         continue
-    content = path.read_text(errors="replace")
+    try:
+        content = path.read_text(errors="replace")
+    except OSError as error:
+        evidence_read_errors.append({"path": path.relative_to(root).as_posix(), "error": str(error)})
+        vm_environments[name] = {
+            "status": "NOT TESTED",
+            "evidence": path.relative_to(root).as_posix(),
+            "evidence_error": str(error),
+        }
+        continue
     passed = "PASS: installed Debian package offline install" in content
+    plain_content = ansi_escape.sub("", content)
+    blocked = "Dependency failed for boot-efi.mount" in plain_content and "Emergency Mode" in plain_content
     metadata = {}
     for line in content.splitlines():
-        if line.startswith(("VM target=", "host_distribution=", "host_pid1=",
+        if line.startswith(("VM target=", "host_distribution=", "runner_distribution=", "host_pid1=",
                             "host_virtualization=", "host_cgroup_controllers=",
+                            "runner_cgroup_controllers=",
                             "guest_distribution=", "guest_architecture=", "guest_kernel=",
                             "guest_pid1=", "guest_virtualization=", "cgroup_controllers=",
                             "systemd_state=",
                             "resource_test_")):
             metadata.setdefault("observations", []).append(line)
     vm_environments[name] = {
-        "status": "PASS" if passed else "FAIL",
+        "status": "PASS" if passed else "BLOCKED" if blocked else "FAIL",
         "evidence": path.relative_to(root).as_posix(),
         **metadata,
     }
@@ -122,6 +140,7 @@ manifest = {
     },
     "reproducibility": {"status": stages.get("reprotest", {}).get("status", "NOT TESTED"), "variations": ["build_path", "environment"] if stages.get("reprotest", {}).get("status") == "PASS" else []},
     "artifacts": artifact_files,
+    "evidence_read_errors": evidence_read_errors,
     "known_limitations": [
         "The candidate remains experimental alpha software.",
         "Container tests do not establish systemd or kernel enforcement guarantees; those require the separate disposable VM stage.",
