@@ -248,8 +248,8 @@ jobs:
             --env DEB_FILE="$DEB_FILE" --env DEB_VERSION="$DEB_VERSION" --env BUILD_ARCH="$BUILD_ARCH" \
             debian:sid bash -ec '
               apt-get update
-              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y adequate debsums python3
-              dpkg-query -W adequate debsums
+              DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y adequate debsums python3 bash iproute2 procps systemd passwd
+              dpkg-query -W adequate debsums python3 bash iproute2 procps systemd passwd
               DEBIAN_FRONTEND=noninteractive bash /lifecycle.sh "/artifacts/$DEB_FILE" "$DEB_VERSION" "$BUILD_ARCH"
             ' 2>&1 | tee "$LOG_DIR/package-lifecycle.log"
       - name: Run piuparts install and purge checks in disposable SID container
