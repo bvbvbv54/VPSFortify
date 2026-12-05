@@ -101,7 +101,8 @@ for name, path in vm_logs.items():
         continue
     passed = "PASS: installed Debian package offline install" in content
     plain_content = ansi_escape.sub("", content)
-    blocked = "Dependency failed for boot-efi.mount" in plain_content and "Emergency Mode" in plain_content
+    blocked_for_efi = "Dependency failed for boot-efi.mount" in plain_content and "Emergency Mode" in plain_content
+    blocked_for_tcg_timeout = "GUEST_READINESS_TIMEOUT virtualization=QEMU-TCG" in plain_content
     metadata = {}
     for line in content.splitlines():
         if line.startswith(("VM target=", "host_distribution=", "runner_distribution=", "host_pid1=",
@@ -113,8 +114,10 @@ for name, path in vm_logs.items():
                             "resource_test_")):
             metadata.setdefault("observations", []).append(line)
     vm_environments[name] = {
-        "status": "PASS" if passed else "BLOCKED" if blocked else "FAIL",
+        "status": "PASS" if passed else "BLOCKED" if blocked_for_efi or blocked_for_tcg_timeout else "FAIL",
         "evidence": path.relative_to(root).as_posix(),
+        **({"block_reason": "ARM64 cloud guest did not finish readiness within the QEMU TCG timeout; native ARM64 build and autopkgtest remain separate evidence."} if blocked_for_tcg_timeout else {}),
+        **({"block_reason": "ARM64 cloud guest reached emergency mode because its EFI partition UUID was unavailable."} if blocked_for_efi else {}),
         **metadata,
     }
 

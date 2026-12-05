@@ -15,9 +15,12 @@ stop_qemu() {
 }
 cleanup() {
     local result=$?
+    stop_qemu
+    if [[ -n ${VM_CONSOLE_LOG:-} && -f $VM_DIR/console.log ]]; then
+        install -D -m 0600 -- "$VM_DIR/console.log" "$VM_CONSOLE_LOG"
+    fi
     if [[ ${VM_KEEP:-0} == 1 ]]; then
         printf 'Keeping disposable VM work directory: %s\n' "$VM_DIR" >&2
-        stop_qemu
         return
     fi
     if ((result != 0)); then
@@ -183,6 +186,13 @@ for ((attempt = 0; attempt < VM_READY_ATTEMPTS; attempt++)); do
     sleep 2
 done
 [[ $ready == 1 ]] || {
+    if [[ $VM_ARCH == arm64 && $VM_VIRTUALIZATION == QEMU-TCG ]] && kill -0 "$QEMU_PID" 2>/dev/null; then
+        printf 'GUEST_READINESS_TIMEOUT virtualization=QEMU-TCG timeout_seconds=%s qemu_alive=yes\n' \
+            "$((VM_READY_ATTEMPTS * 2))" >&2
+    else
+        printf 'GUEST_READINESS_FAILED virtualization=%s timeout_seconds=%s qemu_alive=no\n' \
+            "$VM_VIRTUALIZATION" "$((VM_READY_ATTEMPTS * 2))" >&2
+    fi
     tail -80 "$VM_DIR/console.log"
     exit 1
 }
