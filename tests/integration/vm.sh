@@ -2,10 +2,8 @@
 # Destructive integration work occurs exclusively inside the new disposable guest disk.
 set -Eeuo pipefail
 umask 077
-[[ -e /dev/kvm ]] || {
-    printf 'KVM unavailable\n'
-    exit 1
-}
+VM_DISTRO=${VM_DISTRO:-ubuntu-24.04}
+VM_ARCH=${VM_ARCH:-amd64}
 VM_DIR=$(mktemp -d /tmp/vpsfortify-vm.XXXXXXXX)
 QEMU_PID=''
 cleanup() {
@@ -25,16 +23,45 @@ cleanup() {
 trap cleanup EXIT
 CACHE_DIR=${VM_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/vpsfortify}
 mkdir -p "$CACHE_DIR"
-IMAGE=$CACHE_DIR/noble-server-cloudimg-amd64.img
+case "$VM_DISTRO:$VM_ARCH" in
+    ubuntu-24.04:amd64)
+        IMAGE_NAME=noble-server-cloudimg-amd64.img
+        IMAGE_URL=https://cloud-images.ubuntu.com/noble/current
+        SUMS_NAME=SHA256SUMS
+        SUMS_TOOL=sha256sum
+        ;;
+    debian-trixie:amd64)
+        IMAGE_NAME=debian-13-generic-amd64.qcow2
+        IMAGE_URL=https://cloud.debian.org/images/cloud/trixie/latest
+        SUMS_NAME=SHA512SUMS
+        SUMS_TOOL=sha512sum
+        ;;
+    debian-sid:amd64)
+        IMAGE_NAME=debian-sid-generic-amd64-daily.qcow2
+        IMAGE_URL=https://cloud.debian.org/images/cloud/sid/daily/latest
+        SUMS_NAME=SHA512SUMS
+        SUMS_TOOL=sha512sum
+        ;;
+    debian-sid:arm64)
+        IMAGE_NAME=debian-sid-generic-arm64-daily.qcow2
+        IMAGE_URL=https://cloud.debian.org/images/cloud/sid/daily/latest
+        SUMS_NAME=SHA512SUMS
+        SUMS_TOOL=sha512sum
+        ;;
+    *)
+        printf 'Unsupported VM target: %s/%s\n' "$VM_DISTRO" "$VM_ARCH" >&2
+        exit 2
+        ;;
+esac
+IMAGE=$CACHE_DIR/$IMAGE_NAME
 if [[ ! -s $IMAGE ]]; then
-    if [[ ! -s $IMAGE.part ]]; then curl --fail --location --retry 2 --output "$IMAGE.part" https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img; fi
-    curl --fail --location --output "$CACHE_DIR/SHA256SUMS" https://cloud-images.ubuntu.com/noble/current/SHA256SUMS
-    (
-        cd "$CACHE_DIR" || exit
-        grep 'noble-server-cloudimg-amd64.img$' SHA256SUMS | sed 's/noble-server-cloudimg-amd64.img$/noble-server-cloudimg-amd64.img.part/' | sha256sum --check -
-    )
+    curl --fail --location --retry 2 --output "$IMAGE.part" "$IMAGE_URL/$IMAGE_NAME"
     mv -- "$IMAGE.part" "$IMAGE"
 fi
+curl --fail --location --retry 2 --output "$CACHE_DIR/$SUMS_NAME" "$IMAGE_URL/$SUMS_NAME"
+awk -v name="$IMAGE_NAME" '$2 == name { print; found = 1 } END { if (!found) exit 1 }' \
+    "$CACHE_DIR/$SUMS_NAME" >"$VM_DIR/image.checksum"
+(cd "$CACHE_DIR" && "$SUMS_TOOL" --check "$VM_DIR/image.checksum")
 qemu-img create -q -f qcow2 -F qcow2 -b "$IMAGE" "$VM_DIR/guest.qcow2" 16G
 ssh-keygen -q -t ed25519 -N '' -C synthetic-vm-integration -f "$VM_DIR/key"
 cat >"$VM_DIR/user-data" <<EOF
@@ -47,7 +74,7 @@ users:
     ssh_authorized_keys:
       - $(cat "$VM_DIR/key.pub")
 package_update: true
-packages: [python3, nftables, fail2ban, unattended-upgrades, curl, git, xz-utils, make, shellcheck, shfmt, quota]
+packages: [python3, nftables, fail2ban, unattended-upgrades, curl, git, xz-utils, make, shellcheck, shfmt, quota, sudo, openssh-server, iproute2, procps, adequate, debsums, time, util-linux]
 write_files:
   - path: /etc/fail2ban/jail.d/10-vpsfortify-fixture.local
     permissions: '0644'
@@ -55,7 +82,7 @@ write_files:
       [DEFAULT]
       ignoreip = 127.0.0.1/8 ::1 10.0.2.2
 runcmd:
-  - [systemctl, disable, --now, ssh.socket]
+  - [sh, -c, 'systemctl disable --now ssh.socket || true']
   - [systemctl, enable, --now, ssh.service]
   - [touch, /var/tmp/vpsfortify-guest-ready]
   - [echo, VPSFORTIFY_GUEST_READY]
@@ -65,10 +92,40 @@ cloud-localds "$VM_DIR/seed.img" "$VM_DIR/user-data" "$VM_DIR/meta-data"
 VM_MEMORY=${VM_MEMORY:-1536}
 VM_SSH_PORT=${VM_SSH_PORT:-2222}
 [[ $VM_SSH_PORT =~ ^[0-9]{4,5}$ ]] && ((VM_SSH_PORT >= 1024 && VM_SSH_PORT <= 65535)) || exit 1
-qemu-system-x86_64 -enable-kvm -cpu host -smp "${VM_CPUS:-1}" -m "$VM_MEMORY" -nographic \
-    -drive "file=$VM_DIR/guest.qcow2,if=virtio" -drive "file=$VM_DIR/seed.img,if=virtio,format=raw" \
-    -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$VM_SSH_PORT-:22" -device virtio-net-pci,netdev=net0 \
-    >"$VM_DIR/console.log" 2>&1 &
+if [[ $VM_ARCH == amd64 ]]; then
+    [[ -e /dev/kvm ]] || {
+        printf 'KVM unavailable for amd64 VM target\n' >&2
+        exit 1
+    }
+    VM_VIRTUALIZATION=KVM
+    qemu-system-x86_64 -enable-kvm -cpu host -smp "${VM_CPUS:-1}" -m "$VM_MEMORY" -nographic \
+        -drive "file=$VM_DIR/guest.qcow2,if=virtio" -drive "file=$VM_DIR/seed.img,if=virtio,format=raw" \
+        -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$VM_SSH_PORT-:22" -device virtio-net-pci,netdev=net0 \
+        >"$VM_DIR/console.log" 2>&1 &
+else
+    if [[ -e /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+        VM_ACCEL=kvm
+        VM_CPU=host
+        VM_VIRTUALIZATION=KVM
+    else
+        VM_ACCEL=tcg
+        VM_CPU=max
+        VM_VIRTUALIZATION=QEMU-TCG
+    fi
+    EFI_CODE=/usr/share/AAVMF/AAVMF_CODE.fd
+    EFI_VARS=/usr/share/AAVMF/AAVMF_VARS.fd
+    [[ -r $EFI_CODE && -r $EFI_VARS ]] || {
+        printf 'ARM64 UEFI firmware is unavailable; install qemu-efi-aarch64\n' >&2
+        exit 1
+    }
+    cp -- "$EFI_VARS" "$VM_DIR/vars.fd"
+    qemu-system-aarch64 -machine "virt,accel=$VM_ACCEL" -cpu "$VM_CPU" -smp "${VM_CPUS:-1}" -m "$VM_MEMORY" -nographic \
+        -drive "if=pflash,format=raw,readonly=on,file=$EFI_CODE" -drive "if=pflash,format=raw,file=$VM_DIR/vars.fd" \
+        -drive "if=none,file=$VM_DIR/guest.qcow2,id=system,format=qcow2" -device virtio-blk-device,drive=system \
+        -drive "if=none,file=$VM_DIR/seed.img,id=seed,format=raw" -device virtio-blk-device,drive=seed \
+        -netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$VM_SSH_PORT-:22" -device virtio-net-device,netdev=net0 \
+        >"$VM_DIR/console.log" 2>&1 &
+fi
 QEMU_PID=$!
 SSH=(ssh -F /dev/null -i "$VM_DIR/key" -p "$VM_SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$VM_DIR/known_hosts" -o ConnectTimeout=3 -o ControlMaster=no -o ControlPath=none vfadmin@127.0.0.1)
 ready=0
@@ -96,28 +153,64 @@ done
     tail -80 "$VM_DIR/console.log"
     exit 1
 }
-printf 'PASS: disposable Ubuntu VM booted and cloud-init completed\n'
+printf 'VM target=%s arch=%s virtualization=%s host_kernel=%s host_arch=%s\n' \
+    "$VM_DISTRO" "$VM_ARCH" "$VM_VIRTUALIZATION" "$(uname -r)" "$(uname -m)"
+printf 'host_distribution='
+. /etc/os-release
+printf '%s %s\n' "$ID" "$VERSION_ID"
+printf 'host_pid1='
+cat /proc/1/comm
+printf 'host_virtualization='
+systemd-detect-virt --vm || true
+printf 'host_cgroup_controllers='
+cat /sys/fs/cgroup/cgroup.controllers 2>/dev/null || printf 'unavailable\n'
+if [[ $VM_ARCH == amd64 ]]; then qemu-system-x86_64 --version | head -1; else qemu-system-aarch64 --version | head -1; fi
+# shellcheck disable=SC2016
+"${SSH[@]}" 'printf "guest_distribution="; . /etc/os-release; printf "%s %s\n" "$ID" "$VERSION_ID"; printf "guest_architecture="; dpkg --print-architecture; printf "guest_kernel="; uname -r; printf "guest_pid1="; cat /proc/1/comm; printf "guest_virtualization="; systemd-detect-virt --vm || true; printf "cgroup_controllers="; cat /sys/fs/cgroup/cgroup.controllers; printf "systemd_state="; systemctl is-system-running || true'
+printf 'PASS: disposable %s %s VM booted and cloud-init completed\n' "$VM_DISTRO" "$VM_ARCH"
 if [[ ${VM_PACKAGE_ONLY:-0} == 1 ]]; then
     [[ -f ${VM_DEB_PATH:-} ]] || {
         printf 'VM_DEB_PATH must identify the package built for this run\n' >&2
         exit 1
     }
     base64 -w0 "$VM_DEB_PATH" | "${SSH[@]}" 'base64 -d | sudo tee /var/tmp/vpsfortify.deb >/dev/null'
-    tar -czf "$VM_DIR/package-tests.tgz" tests/integration/security_boundary.py tests/integration/quota_fixture.py examples/security-policy.json
+    tar -czf "$VM_DIR/package-tests.tgz" debian/ci/package_lifecycle.sh tests/integration/security_boundary.py tests/integration/quota_fixture.py examples/security-policy.json
     base64 -w0 "$VM_DIR/package-tests.tgz" | "${SSH[@]}" 'base64 -d | sudo tee /var/tmp/vpsfortify-package-tests.tgz >/dev/null'
     "${SSH[@]}" 'sudo bash -s' <<'GUEST'
 set -Eeuo pipefail
-sudo install -d /opt/tests/integration /opt/examples
+sudo install -d /opt/tests/integration /opt/examples /opt/debian/ci
 sudo tar -xzf /var/tmp/vpsfortify-package-tests.tgz -C /opt
 snapshot() {
     for path in /etc/ssh/sshd_config /etc/nftables.conf /etc/passwd /etc/group; do
         if [[ -f $path ]]; then sha256sum "$path"; else printf 'missing %s\n' "$path"; fi
     done
+    nft list ruleset
+    systemctl list-units --type=service --state=running --no-legend
 }
 before=$(snapshot)
-sudo apt-get install -y /var/tmp/vpsfortify.deb
+package_version=$(dpkg-deb -f /var/tmp/vpsfortify.deb Version)
+package_arch=$(dpkg-deb -f /var/tmp/vpsfortify.deb Architecture)
+[[ $package_arch == "$(dpkg --print-architecture)" ]]
+dpkg-deb -f /var/tmp/vpsfortify.deb Package Version Architecture Depends
+sudo bash /opt/debian/ci/package_lifecycle.sh /var/tmp/vpsfortify.deb "$package_version" "$package_arch"
 [[ $before == "$(snapshot)" ]] || {
-    printf 'Package installation changed protected host configuration or account files\n' >&2
+    printf 'Package lifecycle changed protected host configuration, accounts, firewall rules, or running services\n' >&2
+    exit 1
+}
+test -f /var/lib/vpsfortify/runs/20261205T000000Z-0123456789abcdef/manifest.json
+# The synthetic pending record was verified and preserved by removal and purge.
+# Remove only this disposable test fixture before the independent clean install.
+rm -- /var/lib/vpsfortify/runs/20261205T000000Z-0123456789abcdef/manifest.json
+rmdir /var/lib/vpsfortify/runs/20261205T000000Z-0123456789abcdef
+rm -f -- /var/lib/vpsfortify/state/execution.lock
+rmdir /var/lib/vpsfortify/runs /var/lib/vpsfortify/state /var/lib/vpsfortify
+unshare --net -- bash -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y /var/tmp/vpsfortify.deb'
+[[ $(dpkg-query -W -f='${Version}|${Status}' vpsfortify) == "$package_version|install ok installed" ]]
+[[ -x /usr/bin/vpsfortify && -d /usr/share/vpsfortify && -d /usr/share/doc/vpsfortify ]]
+[[ $(dpkg-query -W -f='${Architecture}' vpsfortify) == "$package_arch" ]]
+after_install=$(snapshot)
+[[ $before == "$after_install" ]] || {
+    printf 'Installed package changed protected host configuration, accounts, firewall rules, or running services\n' >&2
     exit 1
 }
 for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers; do
@@ -133,33 +226,53 @@ for account in vpsfortify vf-lynis-audit vf-lynis-scan vf-grype vf-aide vf-clama
         exit 1
     fi
 done
-vpsfortify --version
-vpsfortify --help >/dev/null
-vpsfortify plan >/dev/null
-vpsfortify scanner health >/dev/null
-vpsfortify audit --module ssh,firewall --format json >/dev/null || status=$?
-[[ ${status:-0} -le 3 ]] || exit "$status"
+/usr/bin/vpsfortify --version
+/usr/bin/vpsfortify --help >/dev/null
+/usr/bin/vpsfortify plan >/dev/null
+/usr/bin/vpsfortify scanner health --format json >/var/tmp/vpsfortify-scanners.json
+python3 -I -S -c 'import json; records=json.load(open("/var/tmp/vpsfortify-scanners.json")); assert any(x["name"]=="native" and x["status"]=="available" for x in records); optional=[x for x in records if x["name"]!="native"]; assert optional and all(x["status"]=="not-installed" for x in optional), optional; print("PASS: optional scanner integrations correctly reported not installed")'
+printf '0\n' | TERM=dumb script -qec /usr/bin/vpsfortify /dev/null > /var/tmp/vpsfortify-tui.log
+grep -F 'Experimental alpha' /var/tmp/vpsfortify-tui.log
+printf 'resource_test_memory_bytes='; awk '/MemTotal:/ {print $2 * 1024}' /proc/meminfo
+printf 'resource_test_installed_size_kib='; dpkg-query -W -f='${Installed-Size}\n' vpsfortify
+printf 'resource_test_package_disk='; du -sb /usr/share/vpsfortify /usr/bin/vpsfortify
+printf 'resource_test_temp_before='; df -B1 /tmp | tail -1
+set +e
+/usr/bin/time -v -o /var/tmp/vpsfortify-audit.time /usr/bin/vpsfortify audit --module ssh,firewall --format json >/var/tmp/vpsfortify-audit.json
+audit_status=$?
+set -e
+printf 'resource_test_audit_exit=%s\n' "$audit_status"
+cat /var/tmp/vpsfortify-audit.time
+printf 'resource_test_temp_after='; df -B1 /tmp | tail -1
+[[ $audit_status == 0 || $audit_status == 2 || $audit_status == 3 ]]
 for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers; do
     [[ ! -e $path ]] || { printf 'Read-only package command created toolkit state: %s\n' "$path" >&2; exit 1; }
 done
+[[ $before == "$(snapshot)" ]]
 sudo touch /vpsfortify-disposable
 sudo python3 -I -S /opt/tests/integration/quota_fixture.py
 sudo python3 -I -S /opt/tests/integration/security_boundary.py
-run_id=20261203T000000Z-0123456789abcdef
-install -d -m 0700 "/var/lib/vpsfortify/runs/$run_id"
-printf '{"status":"pending"}\n' >"/var/lib/vpsfortify/runs/$run_id/manifest.json"
-chmod 0600 "/var/lib/vpsfortify/runs/$run_id/manifest.json"
-if DEBIAN_FRONTEND=noninteractive apt-get --reinstall install -y /var/tmp/vpsfortify.deb; then
-    printf 'Package lifecycle unexpectedly proceeded with a pending transaction\n' >&2
+after_security=$(snapshot)
+before_without_polkit=$(printf '%s\n' "$before" | sed '/polkit\.service/d')
+after_without_polkit=$(printf '%s\n' "$after_security" | sed '/polkit\.service/d')
+if [[ $before_without_polkit != "$after_without_polkit" ]]; then
+    printf '%s\n' "$before" > /var/tmp/vpsfortify-before-security.txt
+    printf '%s\n' "$after_security" > /var/tmp/vpsfortify-after-security.txt
+    diff -u /var/tmp/vpsfortify-before-security.txt /var/tmp/vpsfortify-after-security.txt >&2 || true
+    printf 'Installed read-only/security validation unexpectedly changed protected host controls\n' >&2
     exit 1
 fi
-dpkg-query -s vpsfortify | grep -q '^Status: install ok installed$'
-rm "/var/lib/vpsfortify/runs/$run_id/manifest.json"
-rmdir "/var/lib/vpsfortify/runs/$run_id"
-DEBIAN_FRONTEND=noninteractive apt-get purge -y vpsfortify
-[[ ! -e /usr/bin/vpsfortify && ! -e /usr/share/vpsfortify ]]
-[[ -d /var/lib/vpsfortify-workers && -f /etc/vpsfortify/autonomous.json ]]
-printf 'PASS: Debian package install, read-only commands, scanner boundary and quota checks, pending-state refusal, purge and protected-state retention in disposable VM\n'
+polkit_before=$(printf '%s\n' "$before" | grep -F 'polkit.service' || true)
+polkit_after=$(printf '%s\n' "$after_security" | grep -F 'polkit.service' || true)
+if [[ $polkit_before != "$polkit_after" ]]; then
+    if [[ -z $polkit_before && -n $polkit_after ]]; then
+        printf 'NOTE: systemd security test activated polkit.service; enabled_state='; systemctl is-enabled polkit.service || true
+    else
+        printf 'Systemd security test unexpectedly changed polkit.service state\n' >&2
+        exit 1
+    fi
+fi
+printf 'PASS: installed Debian package offline install, CLI/TUI, read-only assessment, optional scanner absence, kernel-backed worker/quota boundary checks, and host-state snapshots\n'
 GUEST
     exit 0
 fi

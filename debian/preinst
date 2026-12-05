@@ -3,16 +3,53 @@ set -eu
 
 case "${1:-}" in
     install)
-        if [ -e /usr/local/bin/vpsfortify ] || [ -L /usr/local/bin/vpsfortify ] || \
-           [ -e /usr/local/lib/vpsfortify ] || [ -L /usr/local/lib/vpsfortify ]; then
+        if [ -e /usr/local/bin/vpsfortify ] || [ -L /usr/local/bin/vpsfortify ] ||
+            [ -e /usr/local/lib/vpsfortify ] || [ -L /usr/local/lib/vpsfortify ]; then
             printf '%s\n' 'VPSFortify: refusing to install beside a standalone /usr/local installation. Review its state, remove that installation, then retry.' >&2
             exit 1
         fi
         ;;
     upgrade)
-        if ! command -v python3 >/dev/null 2>&1 || \
-           [ ! -r /usr/share/vpsfortify/scripts/package_guard.py ]; then
+        if ! command -v python3 >/dev/null 2>&1 ||
+            [ ! -r /usr/share/vpsfortify/scripts/package_guard.py ]; then
             printf '%s\n' 'VPSFortify: cannot verify the installed version and its protected state; upgrade refused. Restore the current package dependencies or repair the installed package, then retry.' >&2
+            exit 1
+        fi
+        if ! python3 -I -S - <<'PY'; then
+import fcntl
+import os
+import stat
+import sys
+
+try:
+    for path in ("/var/lib/vpsfortify", "/var/lib/vpsfortify/state"):
+        try:
+            info = os.lstat(path)
+        except FileNotFoundError:
+            raise SystemExit(0)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise ValueError("unsafe execution-lock directory")
+
+    lock = "/var/lib/vpsfortify/state/execution.lock"
+    try:
+        info = os.lstat(lock)
+    except FileNotFoundError:
+        raise SystemExit(0)
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+        raise ValueError("unsafe execution-lock file")
+
+    fd = os.open(lock, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    finally:
+        os.close(fd)
+except BlockingIOError:
+    print("VPSFortify: an administrative operation is active; wait for it to finish before upgrading.", file=sys.stderr)
+    raise SystemExit(1)
+except (OSError, ValueError):
+    print("VPSFortify: the execution lock is unsafe; review protected state before upgrading.", file=sys.stderr)
+    raise SystemExit(1)
+PY
             exit 1
         fi
         if python3 -I -S /usr/share/vpsfortify/scripts/package_guard.py; then
@@ -24,4 +61,5 @@ case "${1:-}" in
         ;;
 esac
 
+#DEBHELPER#
 exit 0

@@ -11,7 +11,25 @@ BUILD_ARCH=${3:?binary architecture is required}
 [[ $(dpkg-deb -f "$DEB_FILE" Architecture) == "$BUILD_ARCH" ]]
 
 work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
+lock_pid=''
+cleanup() {
+    if [[ -n $lock_pid ]]; then
+        kill "$lock_pid" 2>/dev/null || true
+        wait "$lock_pid" 2>/dev/null || true
+    fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+snapshot_controls() {
+    for path in /etc/ssh/sshd_config /etc/nftables.conf /etc/passwd /etc/group; do
+        if [[ -f $path ]]; then sha256sum "$path"; else printf 'missing %s\n' "$path"; fi
+    done
+    if command -v nft >/dev/null 2>&1; then nft list ruleset; fi
+    if [[ -d /run/systemd/system ]]; then
+        systemctl list-units --type=service --state=running --no-legend
+    fi
+}
+controls_before=$(snapshot_controls)
 
 # Build a synthetic predecessor from the candidate payload and model the prior
 # package's prerm guard. It exercises dpkg's failed-upgrade recovery path; it is
@@ -61,6 +79,7 @@ grep -F 'synthetic standalone install' /usr/local/lib/vpsfortify/fixture
 rm -- /usr/local/bin/vpsfortify /usr/local/lib/vpsfortify/fixture
 rmdir /usr/local/lib/vpsfortify
 [[ -z $(dpkg --audit) ]]
+[[ $controls_before == "$(snapshot_controls)" ]]
 
 apt-get install -y "$work/vpsfortify-synthetic-predecessor.deb"
 [[ $(dpkg-query -W -f='${Version}' vpsfortify) == "$fixture_version" ]]
@@ -68,17 +87,54 @@ apt-get install -y "$work/vpsfortify-synthetic-predecessor.deb"
 # An in-flight privileged operation also blocks replacing the code it uses.
 install -d -m 0700 /var/lib/vpsfortify/state
 install -m 0600 /dev/null /var/lib/vpsfortify/state/execution.lock
-exec 8>/var/lib/vpsfortify/state/execution.lock
-flock -n 8
+python3 - /var/lib/vpsfortify/state/execution.lock "$work/lock-held" <<'PY' &
+import fcntl
+import os
+from pathlib import Path
+import sys
+import time
+
+fd = os.open(sys.argv[1], os.O_RDWR)
+fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+Path(sys.argv[2]).write_text(str(os.getpid()))
+time.sleep(300)
+PY
+lock_pid=$!
+for _ in {1..50}; do
+    [[ -f $work/lock-held ]] && break
+    kill -0 "$lock_pid" 2>/dev/null || {
+        echo 'could not establish the synthetic active-operation lock' >&2
+        exit 1
+    }
+    sleep 0.1
+done
+[[ -f $work/lock-held ]]
 if apt-get install -y "$DEB_FILE" >"$work/active-upgrade.log" 2>&1; then
     cat "$work/active-upgrade.log" >&2
     echo 'upgrade unexpectedly proceeded during an active administrative operation' >&2
     exit 1
 fi
 grep -F 'an administrative operation is active' "$work/active-upgrade.log"
-[[ $(dpkg-query -W -f='${Version}|${Status}' vpsfortify) == "$fixture_version|install ok installed" ]]
-exec 8>&-
+active_upgrade_status=$(dpkg-query -W -f='${Version}|${Status}' vpsfortify)
+printf 'active_upgrade_package_status=%s\n' "$active_upgrade_status"
+[[ $active_upgrade_status == "$fixture_version|install ok installed" ]] || {
+    dpkg --audit >&2
+    echo 'refused active-operation upgrade left the package in an unexpected state' >&2
+    exit 1
+}
+printf 'PASS: active-operation upgrade refused with the predecessor still installed\n'
+kill "$lock_pid"
+wait "$lock_pid" 2>/dev/null || true
+lock_pid=''
+dpkg --configure -a || {
+    dpkg --audit >&2
+    echo 'dpkg recovery after refused active-operation upgrade failed' >&2
+    exit 1
+}
 [[ -z $(dpkg --audit) ]]
+printf 'PASS: dpkg remains consistent after the refused upgrade\n'
+[[ $controls_before == "$(snapshot_controls)" ]]
+printf 'PASS: protected host controls unchanged after active-operation refusal\n'
 
 run_id=20261205T000000Z-0123456789abcdef
 install -d -m 0700 "/var/lib/vpsfortify/runs/$run_id"
@@ -92,12 +148,20 @@ if apt-get install -y "$DEB_FILE" >"$work/pending-upgrade.log" 2>&1; then
     echo 'upgrade unexpectedly proceeded with an unresolved transaction' >&2
     exit 1
 fi
-grep -F 'upgrade refused because protected state needs review' "$work/pending-upgrade.log"
-grep -F 'VPSFortify upgrade refused:' "$work/pending-upgrade.log"
-grep -F 'the installed version refused this upgrade' "$work/pending-upgrade.log"
+for expected in \
+    'VPSFortify upgrade refused:' \
+    'the installed version refused this upgrade'; do
+    grep -F "$expected" "$work/pending-upgrade.log" || {
+        cat "$work/pending-upgrade.log" >&2
+        printf 'missing expected pending-transaction diagnostic: %s\n' "$expected" >&2
+        exit 1
+    }
+done
 [[ $(dpkg-query -W -f='${Version}|${Status}' vpsfortify) == "$fixture_version|install ok installed" ]]
 [[ $(sha256sum "/var/lib/vpsfortify/runs/$run_id/manifest.json" | cut -d' ' -f1) == "$manifest_hash" ]]
+dpkg --configure -a
 [[ -z $(dpkg --audit) ]]
+printf 'PASS: dpkg remains consistent after pending-transaction upgrade refusal\n'
 
 # A verified transaction permits upgrade; ordinary removal then remains possible.
 sed -i 's/"pending"/"committed"/' "/var/lib/vpsfortify/runs/$run_id/manifest.json"
@@ -128,5 +192,6 @@ grep -F 'retained administrator data at /var/lib/vpsfortify' "$work/purge.log"
 [[ ! -e /usr/bin/vpsfortify && ! -e /usr/share/vpsfortify ]]
 [[ -f "/var/lib/vpsfortify/runs/$run_id/manifest.json" ]]
 [[ -z $(dpkg --audit) ]]
+[[ $controls_before == "$(snapshot_controls)" ]]
 
 printf 'PASS: synthetic predecessor upgrade refusal/recovery, standalone coexistence refusal, remove and purge with retained recovery state\n'

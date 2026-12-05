@@ -20,7 +20,7 @@ permissions:
 jobs:
   debian-unstable:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - name: Fetch the exact event commit from the SHA-256 repository
         env:
@@ -43,6 +43,18 @@ jobs:
           sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg sid /srv/sid-amd64-sbuild https://deb.debian.org/debian
           sudo sbuild-adduser "$USER"
           sudo schroot -c sid-amd64-sbuild --directory=/ -- apt-get update
+          LOG_DIR="$RUNNER_TEMP/vpsfortify-debian-logs"
+          mkdir -p "$LOG_DIR"
+          {
+            printf '%s\n' 'execution_context=GitHub runner plus Debian SID schroot; the chroot shares the host kernel and PID 1'
+            printf 'runner_distribution='; . /etc/os-release; printf '%s %s\n' "$ID" "$VERSION_ID"
+            printf 'runner_architecture='; dpkg --print-architecture
+            printf 'runner_kernel='; uname -r
+            printf 'runner_pid1='; cat /proc/1/comm
+            printf 'runner_virtualization='; systemd-detect-virt --vm || true
+            printf 'runner_cgroup_controllers='; cat /sys/fs/cgroup/cgroup.controllers 2>/dev/null || true
+            sudo schroot -c sid-amd64-sbuild --directory=/ -- /bin/sh -c '. /etc/os-release; printf "chroot_distribution=%s %s\n" "$ID" "$VERSION_ID"; printf "chroot_architecture="; dpkg --print-architecture; printf "shared_kernel="; uname -r; printf "shared_pid1="; cat /proc/1/comm'
+          } | tee "$LOG_DIR/sid-build-environment.txt"
       - name: Record optional scanner packages in the signed SID indexes
         run: |
           set -Eeuo pipefail
@@ -54,8 +66,8 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          bash -n debian/ci/offline_install.sh debian/ci/package_lifecycle.sh
-          shellcheck -x -P SCRIPTDIR -e SC1091,SC2034 debian/ci/offline_install.sh debian/ci/package_lifecycle.sh
+          bash -n debian/ci/offline_install.sh debian/ci/package_lifecycle.sh tests/integration/vm.sh
+          shellcheck -x -P SCRIPTDIR -e SC1091,SC2034 debian/ci/offline_install.sh debian/ci/package_lifecycle.sh tests/integration/vm.sh
           python3 -c 'import ast; from pathlib import Path; ast.parse(Path("debian/ci/write_validation_manifest.py").read_text())'
       - name: Build Debian source and binary packages
         id: build-sid
@@ -109,6 +121,10 @@ jobs:
           sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg trixie /srv/trixie-amd64-sbuild https://deb.debian.org/debian
           sudo sbuild-adduser "$USER"
           sudo schroot -c trixie-amd64-sbuild --directory=/ -- apt-get update
+          {
+            printf '%s\n' 'execution_context=Debian Trixie schroot; it shares the GitHub runner kernel and PID 1'
+            sudo schroot -c trixie-amd64-sbuild --directory=/ -- /bin/sh -c '. /etc/os-release; printf "chroot_distribution=%s %s\n" "$ID" "$VERSION_ID"; printf "chroot_architecture="; dpkg --print-architecture; printf "shared_kernel="; uname -r; printf "shared_pid1="; cat /proc/1/comm'
+          } | tee "$LOG_DIR/trixie-build-environment.txt"
           mkdir -p "$BUILD_DIR"
           sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=trixie-amd64-sbuild --dist=trixie --no-run-lintian "$SOURCE_DSC"
           test -s "$BUILD_DIR/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb"
@@ -266,7 +282,12 @@ jobs:
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
           BUILD_ARCH="$(dpkg --print-architecture)"
-          VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" bash tests/integration/vm.sh 2>&1 | tee "$RUNNER_TEMP/vpsfortify-debian-logs/package-vm.log"
+          VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" \
+            VM_DISTRO=debian-sid bash tests/integration/vm.sh 2>&1 | tee "$RUNNER_TEMP/vpsfortify-debian-logs/package-vm-sid-amd64.log"
+          VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" \
+            VM_DISTRO=debian-trixie bash tests/integration/vm.sh 2>&1 | tee "$RUNNER_TEMP/vpsfortify-debian-logs/package-vm-trixie-amd64.log"
+          VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" \
+            VM_DISTRO=ubuntu-24.04 bash tests/integration/vm.sh 2>&1 | tee "$RUNNER_TEMP/vpsfortify-debian-logs/package-vm-ubuntu-amd64.log"
       - name: Collect unsigned review artifacts
         if: always()
         shell: bash
@@ -306,7 +327,7 @@ jobs:
   debian-arm64:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 240
     steps:
       - name: Fetch exact candidate commit
         env:
@@ -322,7 +343,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y build-essential debhelper dh-python devscripts dpkg-dev sbuild schroot autopkgtest debootstrap debian-archive-keyring shellcheck shfmt
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y build-essential debhelper dh-python devscripts dpkg-dev sbuild schroot autopkgtest debootstrap debian-archive-keyring shellcheck shfmt qemu-system-arm qemu-efi-aarch64 qemu-utils cloud-image-utils openssh-client acl
       - name: Build and smoke-test package on native Debian ARM64
         id: build-arm64
         run: |
@@ -350,6 +371,14 @@ jobs:
           sudo sbuild-createchroot --keyring=/usr/share/keyrings/debian-archive-keyring.gpg sid /srv/sid-arm64-sbuild https://deb.debian.org/debian 2>&1 | tee "$LOG_DIR/chroot-create.log"
           sudo sbuild-adduser "$USER"
           sudo schroot -c sid-arm64-sbuild --directory=/ -- apt-get update 2>&1 | tee "$LOG_DIR/chroot-update.log"
+          {
+            printf '%s\n' 'execution_context=native ARM64 GitHub runner plus Debian SID ARM64 schroot; chroot shares the runner kernel and PID 1'
+            printf 'runner_architecture='; dpkg --print-architecture
+            printf 'runner_kernel='; uname -r
+            printf 'runner_pid1='; cat /proc/1/comm
+            printf 'runner_virtualization='; systemd-detect-virt --vm || true
+            sudo schroot -c sid-arm64-sbuild --directory=/ -- /bin/sh -c '. /etc/os-release; printf "chroot_distribution=%s %s\n" "$ID" "$VERSION_ID"; printf "chroot_architecture="; dpkg --print-architecture; printf "shared_kernel="; uname -r; printf "shared_pid1="; cat /proc/1/comm'
+          } | tee "$LOG_DIR/native-arm64-build-environment.txt"
           sudo -u "$USER" -H sbuild --build-dir="$BUILD_DIR" --chroot=sid-arm64-sbuild --dist=sid --no-run-lintian "$dsc" 2>&1 | tee "$LOG_DIR/sbuild-console.log"
           test -s "$BUILD_DIR/vpsfortify_${version}_arm64.deb"
           native_logs=("$BUILD_DIR"/*.build)
@@ -360,6 +389,7 @@ jobs:
             cp -a "$native_log" "$LOG_DIR/"
           done
           sudo DEBIAN_FRONTEND=noninteractive autopkgtest --test-name=smoke "$dsc" -- schroot sid-arm64-sbuild 2>&1 | tee "$LOG_DIR/autopkgtest-smoke.log"
+          VM_DEB_PATH="$BUILD_DIR/vpsfortify_${version}_arm64.deb" VM_DISTRO=debian-sid VM_ARCH=arm64 VM_PACKAGE_ONLY=1 VM_MEMORY=1536 bash tests/integration/vm.sh 2>&1 | tee "$LOG_DIR/package-vm-sid-arm64.log"
           cp -a "$dsc" "$orig" "$RUNNER_TEMP"/vpsfortify_${version}.debian.tar.* "$RUNNER_TEMP"/vpsfortify_${version}*buildinfo "$RUNNER_TEMP"/vpsfortify_${version}*changes "$BUILD_DIR"/*.deb "$BUILD_DIR"/*.buildinfo "$BUILD_DIR"/*.changes "$RUNNER_TEMP/arm64-review/"
       - name: Write ARM64 evidence checksums
         if: always()

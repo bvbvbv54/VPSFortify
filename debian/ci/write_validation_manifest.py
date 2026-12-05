@@ -70,6 +70,34 @@ tool_versions = {
     "diffoscope": run("diffoscope", "--version").splitlines()[0],
     "lintian": lintian_version.read_text().strip() if lintian_version.exists() else "not-run",
 }
+vm_logs = {
+    "debian-sid-amd64": logs / "package-vm-sid-amd64.log",
+    "debian-trixie-amd64": logs / "package-vm-trixie-amd64.log",
+    "ubuntu-24.04-amd64": logs / "package-vm-ubuntu-amd64.log",
+    "debian-sid-arm64": logs / "package-vm-sid-arm64.log",
+}
+vm_environments = {}
+for name, path in vm_logs.items():
+    if not path.exists():
+        vm_environments[name] = {"status": "NOT TESTED", "evidence": None}
+        continue
+    content = path.read_text(errors="replace")
+    passed = "PASS: installed Debian package offline install" in content
+    metadata = {}
+    for line in content.splitlines():
+        if line.startswith(("VM target=", "host_distribution=", "host_pid1=",
+                            "host_virtualization=", "host_cgroup_controllers=",
+                            "guest_distribution=", "guest_architecture=", "guest_kernel=",
+                            "guest_pid1=", "guest_virtualization=", "cgroup_controllers=",
+                            "systemd_state=",
+                            "resource_test_")):
+            metadata.setdefault("observations", []).append(line)
+    vm_environments[name] = {
+        "status": "PASS" if passed else "FAIL",
+        "evidence": path.relative_to(root).as_posix(),
+        **metadata,
+    }
+
 artifact_files = []
 for path in sorted(root.rglob("*")):
     if path.is_file() and path.name not in {"validation-manifest.json", "SHA256SUMS"}:
@@ -86,6 +114,7 @@ manifest = {
     "suite": "sid (unstable build environment)",
     "tool_versions": tool_versions,
     "validation_stages": stages,
+    "vm_environments": vm_environments,
     "unit_tests": tests,
     "process_exit_statuses": {
         "lintian": (logs / "lintian/lintian.exit-status").read_text().strip() if (logs / "lintian/lintian.exit-status").exists() else None,
@@ -96,8 +125,8 @@ manifest = {
     "known_limitations": [
         "The candidate remains experimental alpha software.",
         "Container tests do not establish systemd or kernel enforcement guarantees; those require the separate disposable VM stage.",
-        "ARM64 results are published in a separate workflow artifact.",
-        "The ARM64 job checks a native build, regression suite and CLI smoke test; it does not run the lifecycle or systemd/kernel VM suites.",
+        "No dedicated external VPS test is performed by these CI jobs; VM resource measurements are not VPS measurements.",
+        "ARM64 guest mode is recorded as KVM or QEMU-TCG; QEMU-TCG is full-system emulation, not native ARM64 execution.",
         "The package is unsigned until the maintainer signs the source upload.",
     ],
 }

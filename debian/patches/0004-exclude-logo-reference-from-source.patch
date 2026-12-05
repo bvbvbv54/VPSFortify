@@ -7,8 +7,6 @@ Forwarded: not-needed
 diff --git a/README.md b/README.md
 --- a/README.md
 +++ b/README.md
-@@ -3,3 +3,1 @@
- **Linux host auditing, hardening and recovery.**
--
+@@ -5,2 +4,0 @@
 -<img src="docs/assets/vpsfortify.svg" width="80" alt="VPSFortify shield and recovery arrow">
- [![VM tests](https://github.com/bvbvbv54/VPSFortify/actions/workflows/vm.yml/badge.svg)](https://github.com/bvbvbv54/VPSFortify/actions/workflows/vm.yml)
+-

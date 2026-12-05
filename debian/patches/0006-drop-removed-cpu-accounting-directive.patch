@@ -1,0 +1,13 @@
+Description: Remove the obsolete systemd CPUAccounting directive
+ systemd versions in Debian unstable report CPUAccounting as removed and ignored.
+ CPUQuota remains configured for every scheduled worker, preserving the resource
+ limit while allowing systemd-analyze verify to reject genuine unit problems.
+Forwarded: not-needed
+Author: Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>
+Last-Update: 2026-12-05
+
+--- a/security/units.py
++++ b/security/units.py
+@@ -45 +45 @@
+-        'CPUAccounting=yes', 'MemoryAccounting=yes', 'IOAccounting=yes',
++        'MemoryAccounting=yes', 'IOAccounting=yes',
