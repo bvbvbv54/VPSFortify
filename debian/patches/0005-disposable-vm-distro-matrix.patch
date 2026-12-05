@@ -21,7 +21,20 @@ Forwarded: not-needed
  VM_DIR=$(mktemp -d /tmp/vpsfortify-vm.XXXXXXXX)
  QEMU_PID=''
  cleanup() {
-@@ -25,16 +23,45 @@
+@@ -17,7 +15,11 @@
+     fi
+     if ((result != 0)); then
+         printf 'VM integration failed with exit %s; recent guest console:\n' "$result" >&2
+-        tail -15 "$VM_DIR/console.log" >&2 || true
++        if [[ -f $VM_DIR/console.log ]]; then
++            tail -15 "$VM_DIR/console.log" >&2 || true
++        else
++            printf 'QEMU console was not created.\n' >&2
++        fi
+     fi
+     [[ -z $QEMU_PID ]] || kill "$QEMU_PID" 2>/dev/null || true
+     rm -rf -- "$VM_DIR"
+@@ -25,16 +27,55 @@
  trap cleanup EXIT
  CACHE_DIR=${VM_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/vpsfortify}
  mkdir -p "$CACHE_DIR"
@@ -68,13 +81,23 @@ Forwarded: not-needed
      mv -- "$IMAGE.part" "$IMAGE"
  fi
 +curl --fail --location --retry 2 --output "$CACHE_DIR/$SUMS_NAME" "$IMAGE_URL/$SUMS_NAME"
-+awk -v name="$IMAGE_NAME" '$2 == name { print; found = 1 } END { if (!found) exit 1 }' \
++awk -v name="$IMAGE_NAME" '
++    {
++        file = $2
++        sub(/^\*/, "", file)
++        if (file == name) {
++            print
++            found = 1
++        }
++    }
++    END { if (!found) exit 1 }
++' \
 +    "$CACHE_DIR/$SUMS_NAME" >"$VM_DIR/image.checksum"
 +(cd "$CACHE_DIR" && "$SUMS_TOOL" --check "$VM_DIR/image.checksum")
  qemu-img create -q -f qcow2 -F qcow2 -b "$IMAGE" "$VM_DIR/guest.qcow2" 16G
  ssh-keygen -q -t ed25519 -N '' -C synthetic-vm-integration -f "$VM_DIR/key"
  cat >"$VM_DIR/user-data" <<EOF
-@@ -47,7 +74,7 @@
+@@ -47,7 +88,7 @@
      ssh_authorized_keys:
        - $(cat "$VM_DIR/key.pub")
  package_update: true
@@ -83,7 +106,7 @@ Forwarded: not-needed
  write_files:
    - path: /etc/fail2ban/jail.d/10-vpsfortify-fixture.local
      permissions: '0644'
-@@ -55,7 +82,7 @@
+@@ -55,7 +96,7 @@
        [DEFAULT]
        ignoreip = 127.0.0.1/8 ::1 10.0.2.2
  runcmd:
@@ -92,7 +115,7 @@ Forwarded: not-needed
    - [systemctl, enable, --now, ssh.service]
    - [touch, /var/tmp/vpsfortify-guest-ready]
    - [echo, VPSFORTIFY_GUEST_READY]
-@@ -65,10 +92,40 @@
+@@ -65,10 +106,40 @@
  VM_MEMORY=${VM_MEMORY:-1536}
  VM_SSH_PORT=${VM_SSH_PORT:-2222}
  [[ $VM_SSH_PORT =~ ^[0-9]{4,5}$ ]] && ((VM_SSH_PORT >= 1024 && VM_SSH_PORT <= 65535)) || exit 1
@@ -137,7 +160,7 @@ Forwarded: not-needed
  QEMU_PID=$!
  SSH=(ssh -F /dev/null -i "$VM_DIR/key" -p "$VM_SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$VM_DIR/known_hosts" -o ConnectTimeout=3 -o ControlMaster=no -o ControlPath=none vfadmin@127.0.0.1)
  ready=0
-@@ -96,28 +153,64 @@
+@@ -96,28 +167,64 @@
      tail -80 "$VM_DIR/console.log"
      exit 1
  }
@@ -207,7 +230,7 @@ Forwarded: not-needed
      exit 1
  }
  for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers; do
-@@ -133,36 +226,56 @@
+@@ -133,36 +240,56 @@
          exit 1
      fi
  done
@@ -249,8 +272,16 @@ Forwarded: not-needed
 -chmod 0600 "/var/lib/vpsfortify/runs/$run_id/manifest.json"
 -if DEBIAN_FRONTEND=noninteractive apt-get --reinstall install -y /var/tmp/vpsfortify.deb; then
 -    printf 'Package lifecycle unexpectedly proceeded with a pending transaction\n' >&2
--    exit 1
--fi
++after_security=$(snapshot)
++before_without_polkit=$(printf '%s\n' "$before" | sed '/polkit\.service/d')
++after_without_polkit=$(printf '%s\n' "$after_security" | sed '/polkit\.service/d')
++if [[ $before_without_polkit != "$after_without_polkit" ]]; then
++    printf '%s\n' "$before" > /var/tmp/vpsfortify-before-security.txt
++    printf '%s\n' "$after_security" > /var/tmp/vpsfortify-after-security.txt
++    diff -u /var/tmp/vpsfortify-before-security.txt /var/tmp/vpsfortify-after-security.txt >&2 || true
++    printf 'Installed read-only/security validation unexpectedly changed protected host controls\n' >&2
+     exit 1
+ fi
 -dpkg-query -s vpsfortify | grep -q '^Status: install ok installed$'
 -sed -i 's/"pending"/"committed"/' "/var/lib/vpsfortify/runs/$run_id/manifest.json"
 -chmod 0600 "/var/lib/vpsfortify/runs/$run_id/manifest.json"
@@ -261,16 +292,6 @@ Forwarded: not-needed
 -pending_hash=$(sha256sum "/var/lib/vpsfortify/runs/$run_id/manifest.json" | cut -d' ' -f1)
 -DEBIAN_FRONTEND=noninteractive apt-get remove -y vpsfortify
 -[[ ! -e /usr/bin/vpsfortify && ! -e /usr/share/vpsfortify ]]
-+after_security=$(snapshot)
-+before_without_polkit=$(printf '%s\n' "$before" | sed '/polkit\.service/d')
-+after_without_polkit=$(printf '%s\n' "$after_security" | sed '/polkit\.service/d')
-+if [[ $before_without_polkit != "$after_without_polkit" ]]; then
-+    printf '%s\n' "$before" > /var/tmp/vpsfortify-before-security.txt
-+    printf '%s\n' "$after_security" > /var/tmp/vpsfortify-after-security.txt
-+    diff -u /var/tmp/vpsfortify-before-security.txt /var/tmp/vpsfortify-after-security.txt >&2 || true
-+    printf 'Installed read-only/security validation unexpectedly changed protected host controls\n' >&2
-+    exit 1
-+fi
 +polkit_before=$(printf '%s\n' "$before" | grep -F 'polkit.service' || true)
 +polkit_after=$(printf '%s\n' "$after_security" | grep -F 'polkit.service' || true)
 +if [[ $polkit_before != "$polkit_after" ]]; then

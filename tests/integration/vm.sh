@@ -15,7 +15,11 @@ cleanup() {
     fi
     if ((result != 0)); then
         printf 'VM integration failed with exit %s; recent guest console:\n' "$result" >&2
-        tail -15 "$VM_DIR/console.log" >&2 || true
+        if [[ -f $VM_DIR/console.log ]]; then
+            tail -15 "$VM_DIR/console.log" >&2 || true
+        else
+            printf 'QEMU console was not created.\n' >&2
+        fi
     fi
     [[ -z $QEMU_PID ]] || kill "$QEMU_PID" 2>/dev/null || true
     rm -rf -- "$VM_DIR"
@@ -59,7 +63,17 @@ if [[ ! -s $IMAGE ]]; then
     mv -- "$IMAGE.part" "$IMAGE"
 fi
 curl --fail --location --retry 2 --output "$CACHE_DIR/$SUMS_NAME" "$IMAGE_URL/$SUMS_NAME"
-awk -v name="$IMAGE_NAME" '$2 == name { print; found = 1 } END { if (!found) exit 1 }' \
+awk -v name="$IMAGE_NAME" '
+    {
+        file = $2
+        sub(/^\*/, "", file)
+        if (file == name) {
+            print
+            found = 1
+        }
+    }
+    END { if (!found) exit 1 }
+' \
     "$CACHE_DIR/$SUMS_NAME" >"$VM_DIR/image.checksum"
 (cd "$CACHE_DIR" && "$SUMS_TOOL" --check "$VM_DIR/image.checksum")
 qemu-img create -q -f qcow2 -F qcow2 -b "$IMAGE" "$VM_DIR/guest.qcow2" 16G
