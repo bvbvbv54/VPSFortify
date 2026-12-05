@@ -199,9 +199,22 @@ apt-get install -y "$DEB_FILE"
 [[ -f "/var/lib/vpsfortify/runs/$run_id/manifest.json" ]]
 apt-get purge -y vpsfortify >"$work/purge.log" 2>&1
 grep -F 'retained administrator data at /var/lib/vpsfortify' "$work/purge.log"
+printf 'post_purge_package_status='
+dpkg-query -W -f='${Status}|${Version}\n' vpsfortify 2>&1 || true
+for path in /usr/bin/vpsfortify /usr/share/vpsfortify "/var/lib/vpsfortify/runs/$run_id/manifest.json"; do
+    if [[ -e $path || -L $path ]]; then
+        ls -ld -- "$path"
+    else
+        printf 'absent %s\n' "$path"
+    fi
+done
+audit_after_purge=$(dpkg --audit)
+if [[ -n $audit_after_purge ]]; then
+    printf 'dpkg audit after purge:\n%s\n' "$audit_after_purge" >&2
+fi
 [[ ! -e /usr/bin/vpsfortify && ! -e /usr/share/vpsfortify ]]
 [[ -f "/var/lib/vpsfortify/runs/$run_id/manifest.json" ]]
-[[ -z $(dpkg --audit) ]]
+[[ -z $audit_after_purge ]]
 [[ $controls_before == "$(snapshot_controls)" ]]
 
 printf 'PASS: synthetic predecessor upgrade refusal/recovery, standalone coexistence refusal, remove and purge with retained recovery state\n'
