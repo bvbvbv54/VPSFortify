@@ -180,7 +180,7 @@ jobs:
               lintian --version > /reports/lintian.version 2>&1
               dpkg-query -W lintian > /reports/lintian-package-version.txt
               printf "%s\n" "lintian --display-info --fail-on error,warning /artifacts/vpsfortify_${DEB_VERSION}_source.changes /artifacts/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.changes" > /reports/lintian.command
-              dpkg-deb -f "/artifacts/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" Package Version Architecture > /reports/binary-package-identity.txt
+              dpkg-deb -f "/artifacts/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" Package Version Architecture > /reports/binary-package-identity.txt
               printf "%s\n" "pending" > /reports/lintian.exit-status
               set +e
               lintian --display-info --fail-on error,warning "/artifacts/vpsfortify_${DEB_VERSION}_source.changes" "/artifacts/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.changes" > /reports/lintian.stdout 2> /reports/lintian.stderr
@@ -301,7 +301,12 @@ jobs:
             shopt -s nullglob
             local matches=("$directory"/$pattern)
             shopt -u nullglob
-            for file in "${matches[@]}"; do cp -a "$file" "$destination/"; done
+            for file in "${matches[@]}"; do
+              local target
+              target="$(basename "$file")"
+              target="${target//:/-}"
+              cp -a "$file" "$destination/$target"
+            done
           }
           copy_matches build/debian-review "$RUNNER_TEMP" 'vpsfortify_*.dsc'
           copy_matches build/debian-review "$RUNNER_TEMP" 'vpsfortify_*.orig.tar.*'
@@ -386,7 +391,8 @@ jobs:
           for native_log in "${native_logs[@]}"; do
             test -s "$native_log"
             grep -F 'Status: successful' "$native_log"
-            cp -a "$native_log" "$LOG_DIR/"
+            safe_log_name="$(basename "${native_log//:/-}")"
+            cp -a "$native_log" "$LOG_DIR/$safe_log_name"
           done
           sudo DEBIAN_FRONTEND=noninteractive autopkgtest --test-name=smoke "$dsc" -- schroot sid-arm64-sbuild 2>&1 | tee "$LOG_DIR/autopkgtest-smoke.log"
           VM_DEB_PATH="$BUILD_DIR/vpsfortify_${version}_arm64.deb" VM_DISTRO=debian-sid VM_ARCH=arm64 VM_PACKAGE_ONLY=1 VM_MEMORY=1536 bash tests/integration/vm.sh 2>&1 | tee "$LOG_DIR/package-vm-sid-arm64.log"
@@ -396,7 +402,13 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p "$RUNNER_TEMP/arm64-review/logs"
-          if [ -d "$RUNNER_TEMP/arm64-review/build" ]; then cp -a "$RUNNER_TEMP/arm64-review/build/." "$RUNNER_TEMP/arm64-review/logs/"; fi
+          if [ -d "$RUNNER_TEMP/arm64-review/build" ]; then
+            for build_log in "$RUNNER_TEMP/arm64-review/build"/*.build; do
+              [ -f "$build_log" ] || continue
+              safe_log_name="$(basename "${build_log//:/-}")"
+              cp -a "$build_log" "$RUNNER_TEMP/arm64-review/logs/$safe_log_name"
+            done
+          fi
           VALIDATION_STAGES="build-arm64=${{ steps.build-arm64.outcome }}" \
             python3 debian/ci/write_validation_manifest.py "$RUNNER_TEMP/arm64-review"
       - name: Upload ARM64 validation evidence
