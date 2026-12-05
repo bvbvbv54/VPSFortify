@@ -281,12 +281,16 @@ jobs:
           set -Eeuo pipefail
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          getfacl /dev/kvm | tee "$RUNNER_TEMP/vpsfortify-debian-logs/kvm-device-acl.txt"
           DEB_VERSION="$(dpkg-parsechangelog -SVersion)"
           BUILD_ARCH="$(dpkg --print-architecture)"
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" \
             VM_DISTRO=debian-sid bash tests/integration/vm.sh 2>&1 | tee "$RUNNER_TEMP/vpsfortify-debian-logs/package-vm-sid-amd64.log"
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" \
             VM_DISTRO=debian-trixie bash tests/integration/vm.sh 2>&1 | tee "$RUNNER_TEMP/vpsfortify-debian-logs/package-vm-trixie-amd64.log"
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           VM_DEB_PATH="$RUNNER_TEMP/vpsfortify-sbuild/vpsfortify_${DEB_VERSION}_${BUILD_ARCH}.deb" \
             VM_DISTRO=ubuntu-24.04 bash tests/integration/vm.sh 2>&1 | tee "$RUNNER_TEMP/vpsfortify-debian-logs/package-vm-ubuntu-amd64.log"
       - name: Collect unsigned review artifacts
