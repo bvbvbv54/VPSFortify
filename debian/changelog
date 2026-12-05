@@ -16,5 +16,7 @@ vpsfortify (0.1.0~alpha.2+ds1-1) experimental; urgency=medium
   * Build for Linux architectures because the supported runtime behavior is
     Linux-specific.
   * Set the Python runtime minimum to 3.8, exercised by the upstream unit suite.
+  * Declare the Python runtime minimum directly instead of using the obsolete
+    X-Python3-Version control field.
 
  -- Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>  Sat, 05 Dec 2026 02:24:56 +0100

@@ -3,7 +3,6 @@ Section: admin
 Priority: optional
 Maintainer: Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>
 Build-Depends: debhelper-compat (= 13), dh-python, python3 (>= 3.8), shellcheck, shfmt
-X-Python3-Version: >= 3.8
 Standards-Version: 4.7.4.1
 Rules-Requires-Root: no
 Homepage: https://github.com/bvbvbv54/VPSFortify
@@ -12,7 +11,7 @@ Vcs-Browser: https://github.com/bvbvbv54/VPSFortify/tree/packaging/debian
 
 Package: vpsfortify
 Architecture: linux-any
-Depends: ${misc:Depends}, ${python3:Depends}, bash (>= 5.1), iproute2, procps, systemd, passwd
+Depends: ${misc:Depends}, ${python3:Depends}, python3:any (>= 3.8~), bash (>= 5.1), iproute2, procps, systemd, passwd
 Recommends: openssh-client, ca-certificates
 Suggests: openssh-server, nftables, fail2ban, unattended-upgrades, sudo, quota, curl, lynis, aide, clamav, gitleaks, grype
 Description: transactional Linux host assessment and experimental hardening

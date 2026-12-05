@@ -408,6 +408,7 @@ jobs:
               safe_log_name="$(basename "${build_log//:/-}")"
               cp -a "$build_log" "$RUNNER_TEMP/arm64-review/logs/$safe_log_name"
             done
+            rm -rf -- "$RUNNER_TEMP/arm64-review/build"
           fi
           VALIDATION_STAGES="build-arm64=${{ steps.build-arm64.outcome }}" \
             python3 debian/ci/write_validation_manifest.py "$RUNNER_TEMP/arm64-review"
