@@ -6,11 +6,18 @@ VM_DISTRO=${VM_DISTRO:-ubuntu-24.04}
 VM_ARCH=${VM_ARCH:-amd64}
 VM_DIR=$(mktemp -d /tmp/vpsfortify-vm.XXXXXXXX)
 QEMU_PID=''
+stop_qemu() {
+    if [[ -n $QEMU_PID ]]; then
+        kill "$QEMU_PID" 2>/dev/null || true
+        wait "$QEMU_PID" 2>/dev/null || true
+        QEMU_PID=''
+    fi
+}
 cleanup() {
     local result=$?
     if [[ ${VM_KEEP:-0} == 1 ]]; then
         printf 'Keeping disposable VM work directory: %s\n' "$VM_DIR" >&2
-        [[ -z $QEMU_PID ]] || kill "$QEMU_PID" 2>/dev/null || true
+        stop_qemu
         return
     fi
     if ((result != 0)); then
@@ -21,7 +28,7 @@ cleanup() {
             printf 'QEMU console was not created.\n' >&2
         fi
     fi
-    [[ -z $QEMU_PID ]] || kill "$QEMU_PID" 2>/dev/null || true
+    stop_qemu
     rm -rf -- "$VM_DIR"
 }
 trap cleanup EXIT
