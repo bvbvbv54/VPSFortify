@@ -218,7 +218,8 @@ snapshot() {
         if [[ -f $path ]]; then sha256sum "$path"; else printf 'missing %s\n' "$path"; fi
     done
     nft list ruleset
-    systemctl list-units --type=service --state=running --no-legend
+    # Runtime-activated helpers can stop during tests; compare persistent unit files.
+    systemctl list-unit-files --no-legend | awk '$1 ~ /\.(service|timer|slice)$/ { print }'
 }
 before=$(snapshot)
 package_version=$(dpkg-deb -f /var/tmp/vpsfortify.deb Version)
