@@ -24,7 +24,10 @@ diff --git a/tests/unit/test_core.py b/tests/unit/test_core.py
 index 65893bb..922e3fb 100644
 --- a/tests/unit/test_core.py
 +++ b/tests/unit/test_core.py
-@@ -144,0 +145,26 @@ if rollback_run synthetic; then exit 99; else exit 0; fi
+@@ -143,3 +143,30 @@
+         self.assertNotIn('[ROLLBACK]', result.stderr)
+-
++
 +    def test_cancel_timer_accepts_an_expired_transient_unit(self):
 +        script = '''set -Eeuo pipefail
 +source "$1/core/transaction.sh"
@@ -51,3 +54,5 @@ index 65893bb..922e3fb 100644
 +        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
 +        self.assertEqual(result.returncode, 0, result.stderr)
 +
++
+     def test_update_verification_reads_complete_configuration(self):
