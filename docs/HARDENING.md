@@ -28,11 +28,16 @@ administrative SSH connection and run those instructions before the deadline. Re
 original connection is refused. Missing confirmation triggers independent rollback. Do not
 reboot while confirmation or rollback is pending. Keep an independent provider console.
 
-Fail2ban requires the existing package, an appropriate SSH backend and verification of
-runtime/log ingestion. Update scheduling configures distribution mechanisms, not a scanner
-remediation engine. APT dependency installation/upgrades are explicitly approved and cannot
-be reversed by restoring configuration. Service sandbox changes require a reviewed named
-service and health endpoint; failed health restores the saved drop-in and original health.
+Fail2ban requires the existing package, an appropriate SSH backend, explicit review of its
+service restart, and verification of runtime/log ingestion. Update scheduling requires
+`SERVICE_REVIEWED=yes`; unattended package upgrades can restart services. The scheduler
+does not change administrator-managed automatic-reboot policy and refuses to enable a new
+schedule when that policy explicitly enables reboot. VPSFortify itself never reboots; a
+reboot-required finding is left for the administrator to schedule. Explicit update
+execution also refuses while the effective APT policy enables automatic reboot. APT dependency
+installation/upgrades are explicitly approved and cannot be reversed by restoring
+configuration. Service sandbox changes require a reviewed named service and health endpoint;
+failed health restores the saved drop-in and original health.
 
 Autonomous Protection remediation is not implemented and is refused. Scanner output never
 selects arbitrary commands or triggers native hardening. Administrator-approved native

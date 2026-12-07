@@ -80,3 +80,24 @@ successful-restoration claim. The [source review](development/REFERENCE-REVIEW.m
 Fresh hosted quality and both VM jobs are required for this revision before merge;
 earlier run links above establish the earlier candidate only. Debian packaging is in
 an independent worktree and is not certified by the upstream archive checks.
+
+## Physical ARM64 package evaluation
+
+Debian package candidate `0.1.0~alpha.2+ds1-7` was installed on a Raspberry Pi 5
+running Debian 12 Bookworm ARM64 (kernel `6.6.20+rpt-rpi-2712`). The installed package
+passed `dpkg -V`; trusted application directories contained no Python bytecode caches.
+The device remained accessible through SSH public-key authentication after the
+operator-authorized reboot. The reviewed SSH policy disabled remote password and root
+login, and the local nftables input policy dropped unsolicited traffic while allowing
+the required SSH port. A synthetic reserved address was banned by the `sshd` Fail2ban
+jail, appeared in its nftables set, then was unbanned and removed.
+
+The native audit completed in about 2.9 seconds with a transient peak RSS near 80 MiB;
+the selected SSH and firewall audit used about 13 MiB. Idle CPU samples showed no
+measurable workload increase and no swap activity. The APT update observation accounted
+for most peak memory. Disabling APT all-version cache loading produced identical output
+and did not reduce measured peak RSS, so the check was retained. This was a Bookworm
+hardware evaluation of one Debian package candidate, not Debian Sid validation,
+comprehensive hardware coverage, or generalized Raspberry Pi support. Full-system
+Debian Sid ARM64 CI remains blocked when KVM is unavailable; see the packaging branch's
+commit-specific workflow evidence before treating that gate as complete.

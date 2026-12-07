@@ -37,9 +37,13 @@ schedule_rollback() {
     state set "$RUN_ID" status staged
 }
 cancel_timer() {
-    local unit
+    local unit load_state
     unit=$(state get "$1" timer 2>/dev/null || true)
-    if [[ -n $unit ]]; then systemctl stop "$unit.timer"; fi
+    if [[ -n $unit ]]; then
+        load_state=$(systemctl show -p LoadState --value "$unit.timer") || return 1
+        [[ $load_state == not-found ]] && return 0
+        systemctl stop "$unit.timer"
+    fi
 }
 rollback_run() {
     local run=$1 services s nft_runtime status active enabled
