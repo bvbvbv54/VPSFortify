@@ -26,6 +26,10 @@ review; they do not establish actual connectivity. SSH/firewall preflight and a 
 administrative connection are still required. Strict profiles also require
 `STRICT_REVIEWED=yes`. See [hardening](HARDENING.md).
 
+`SERVICE_REVIEWED=yes` is required before enabling unattended package upgrades or
+restarting Fail2ban. It acknowledges that package upgrades may restart services and that
+the Fail2ban change briefly restarts its service. It does not authorize a reboot.
+
 Scanner jobs use a separate, versioned JSON policy. Inspect
 [the policy example](../examples/security-policy.json) and validate it with
 `vpsfortify security validate examples/security-policy.json`. Applying a policy requires

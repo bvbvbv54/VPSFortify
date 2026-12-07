@@ -1,4 +1,4 @@
-# Terminal gallery and capture provenance
+# Terminal captures
 
 ## Interface
 
@@ -34,19 +34,18 @@
 
 ## Reproduce the captures
 
-The sessions were recorded under a 100-column, 32-row PTY in a disposable Ubuntu 24.04
-x86-64 KVM guest. The application runs as an ordinary user, with TERM=dumb, NO_COLOR=1
-and terminal echo disabled. These views intentionally retain incomplete observations;
-audit, findings and report return 3. Preview and inventory return 0. The recovery image
-shows navigation, not a successful rollback. No private production data is used.
+The sessions were recorded in a disposable Debian 13 Linux container through a 100-column,
+32-row PTY. The application ran as an ordinary user with `TERM=dumb`, `NO_COLOR=1` and
+terminal echo disabled. The environment details and each exact command, input, exit code,
+and output are recorded in [captures.json](captures.json). The captures include incomplete
+observations as produced. The recovery image shows navigation, not a successful rollback.
 
-[captures.json](captures.json) contains the original output, commands, input, exit codes,
-UTC time, runtime source digest, terminal dimensions and redaction statement. The recovery
-menu image selects the recorded submenu lines, with its viewport recorded in the manifest.
-Other images show the complete output. No findings are rewritten or removed.
+The PNGs render the captured terminal text with a distribution-managed DejaVu Sans Mono
+font. The renderer adds no title, status, window chrome or other interface elements. It
+wraps at 100 columns and does not alter findings.
 
-In an already prepared disposable guest marked by `/vpsfortify-disposable`, run as an
-ordinary user from the source directory:
+In a disposable Linux environment marked by `/vpsfortify-disposable`, run as an ordinary
+user from the source directory:
 
 ```sh
 python3 scripts/capture_terminal.py --output /tmp/vpsfortify-captures

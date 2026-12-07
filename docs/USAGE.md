@@ -42,7 +42,7 @@ vpsfortify report --module ssh --format html > assessment.html
 ```
 
 Important fields include ADMIN_USER, SSH_PORT=keep, application TCP/UDP ports,
-FIREWALL_REVIEWED, ROLLBACK_SECONDS, SECURITY_UPDATES, selected SERVICE and HEALTH_URL.
+FIREWALL_REVIEWED, SERVICE_REVIEWED, ROLLBACK_SECONDS, SECURITY_UPDATES, selected SERVICE and HEALTH_URL.
 Never use a sample administrator value without checking the actual server. Shell expansions
 and executable configuration are unsupported. Profiles are reviewed starting points, not
 evidence of effective protection.

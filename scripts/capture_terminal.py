@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Record synthetic terminal sessions in a disposable Linux guest; never edits output."""
+"""Record unmodified terminal sessions in a disposable Linux guest."""
 import argparse
 import datetime as dt
 import fcntl
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
 import pty
 import select
+import shutil
 import struct
 import subprocess
 import termios
@@ -66,6 +68,24 @@ def capture(arguments, steps=()):
         os.close(master)
 
 
+def environment_record():
+    release = {}
+    for line in Path('/etc/os-release').read_text(encoding='utf-8').splitlines():
+        key, separator, value = line.partition('=')
+        if separator:
+            release[key] = value.strip().strip('"')
+    virtualization = os.environ.get('container', 'unknown')
+    detect_virt = shutil.which('systemd-detect-virt')
+    if virtualization == 'unknown' and detect_virt:
+        result = subprocess.run([detect_virt], capture_output=True, text=True, timeout=5)
+        if result.returncode == 0:
+            virtualization = result.stdout.strip() or 'none'
+    return dict(distribution=' '.join(x for x in (release.get('ID'), release.get('VERSION_ID')) if x),
+                kernel=platform.release(), architecture=platform.machine(),
+                pid1=Path('/proc/1/comm').read_text(encoding='utf-8').strip(),
+                virtualization=virtualization)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
@@ -89,16 +109,17 @@ def main():
     record['viewport_start'] = next(i for i, line in enumerate(lines)
                                     if i > 0 and line.startswith('VPSFortify 0.'))
     record['viewport_lines'] = 14
-    inputs = sorted(p for directory in ('bin', 'core', 'modules', 'reporting', 'scanning', 'tui', 'security')
-                    for p in (ROOT / directory).rglob('*') if p.is_file() and p.suffix in ('', '.sh', '.py', '.json'))
+    inputs = sorted(p for directory in ('bin', 'core', 'adapters', 'modules', 'profiles', 'reporting', 'scanning', 'tui', 'security')
+                    for p in (ROOT / directory).rglob('*') if p.is_file() and p.suffix in ('', '.sh', '.py', '.json', '.conf'))
+    inputs.append(ROOT / 'VERSION')
     digest = hashlib.sha256()
     for path in inputs:
         digest.update(path.relative_to(ROOT).as_posix().encode() + b'\0' + path.read_bytes())
-    document = dict(platform='Disposable Ubuntu 24.04 x86-64 KVM; synthetic host',
+    document = dict(environment=environment_record(),
                     captured_at=dt.datetime.now(dt.timezone.utc).isoformat(),
                     terminal=dict(columns=100, rows=32, term='dumb', echo=False),
                     runtime_source_sha256=digest.hexdigest(),
-                    redactions='none; synthetic guest metadata only', captures=records)
+                    redactions='none; no private production data collected', captures=records)
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / 'captures.json').write_text(json.dumps(document, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({name: r['exit_code'] for name, r in records.items()}))

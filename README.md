@@ -19,13 +19,13 @@ especially pending transactions, scanner coverage and platform compatibility.
 
 ## Features
 
+![VPSFortify terminal menu](docs/assets/menu.png)
+
 - Native assessment of SSH, identities, firewall, updates, exposure and other host controls.
 - Configuration previews, protected backups and guarded hardening transactions.
 - Terminal, JSON, Markdown and HTML findings with evidence and administrative actions.
 - Optional restricted scanner jobs, explicit database updates and approved schedules.
 - Recovery assessment, local evidence preservation and rebuilding guidance.
-
-![VPSFortify terminal interface](docs/assets/menu.png)
 
 ## Installation
 
@@ -63,6 +63,14 @@ Audit creates no persistent toolkit state by default. Exit 2 means failed checks
 exit 3 means incomplete observations. Reports can contain sensitive metadata.
 Follow the [hardening guide](docs/HARDENING.md) before applying a configuration.
 
+VPSFortify never reboots the host. It reports reboot-required markers for administrator
+review and leaves reboot timing to the operator. Enabling unattended security updates
+requires explicit review because package upgrades can restart services; VPSFortify does
+not alter an existing unattended-upgrades reboot policy and refuses update operations
+while that policy enables reboot. SSH reloads, Fail2ban restarts,
+and selected service restarts are limited to reviewed transactions and may briefly affect
+the named service. See the [hardening guide](docs/HARDENING.md) and `vpsfortify(1)`.
+
 ## Platforms
 
 Ubuntu 24.04 x86-64 with systemd is the evaluation platform. Other detected Linux
@@ -71,9 +79,10 @@ See the [compatibility matrix](docs/COMPATIBILITY.md).
 
 ## Documentation
 
-Start with the [user documentation](docs/README.md): installation, configuration,
-assessment, hardening, scanners, reports and recovery. Architecture, testing,
-validation evidence and release procedures have separate maintainer guides.
+Start with the [user documentation](docs/README.md) for configuration, assessment,
+hardening, scanners, reporting and recovery. The [architecture](docs/ARCHITECTURE.md),
+[security model](docs/PRIVILEGE-MODEL.md), compatibility notes and Debian packaging guide
+cover implementation and maintenance details.
 
 ## Contributing
 
