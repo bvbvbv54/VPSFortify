@@ -2,7 +2,7 @@
 export PYTHONDONTWRITEBYTECODE=1
 
 %:
-	dh $@ --with python3
+	dh $@
 
 override_dh_auto_build:
 	:
@@ -17,9 +17,6 @@ override_dh_auto_clean:
 
 override_dh_auto_install:
 	install -D -m 0644 debian/package_guard.py debian/tmp/usr/share/vpsfortify/scripts/package_guard.py
-
-override_dh_python3:
-	dh_python3 /usr/share/vpsfortify
 
 override_dh_fixperms:
 	dh_fixperms

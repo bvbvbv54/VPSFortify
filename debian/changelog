@@ -1,7 +1,7 @@
 vpsfortify (0.1.0~alpha.2+ds1-2) experimental; urgency=medium
 
-  * Prevent isolated Python runtime invocations from writing bytecode into
-    package-managed code under /usr/share/vpsfortify.
+  * Prevent Python bytecode generation in package-managed code under
+    /usr/share/vpsfortify, including the dh_python3 post-install hook.
   * Exercise scanner health and assert the installed code tree remains clean
     in the offline package smoke test.
 
