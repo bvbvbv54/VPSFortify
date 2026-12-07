@@ -11,7 +11,7 @@
 VPSFortify helps administrators assess Linux servers, review configuration weaknesses,
 apply explicitly authorized changes and restore configuration when changes fail.
 SSH and firewall transactions require a fresh administrative connection before commit;
-an independent rollback timer restores unconfirmed changes.
+an independent timer attempts rollback if access is not confirmed before expiry.
 
 **Experimental alpha (`0.1.0-alpha.2`).** Evaluate in a disposable VM first. Keep provider
 console access available before applying hardening. Review the [limitations](docs/LIMITATIONS.md),
