@@ -1,0 +1,64 @@
+Description: Print the correct CLI path for transaction confirmation
+ Debian package installs the command in /usr/bin while the upstream manual
+ installation uses /usr/local/bin. Access-sensitive transaction instructions
+ must point to the command installed by the active trusted layout.
+Author: Mohamed Habib Elkateb <elkateb.mohamedhabib@gmail.com>
+Forwarded: not-needed
+
+Index: vpsfortify-0.1.0~alpha.2+ds1/core/execution.sh
+===================================================================
+--- vpsfortify-0.1.0~alpha.2+ds1.orig/core/execution.sh
++++ vpsfortify-0.1.0~alpha.2+ds1/core/execution.sh
+@@ -86,7 +86,8 @@ harden_run() {
+     if [[ -n $guard ]]; then
+         state set "$RUN_ID" status awaiting-connection
+         log WARN "Rollback remains armed for $ROLLBACK_SECONDS seconds. Open a separate SSH connection as $guard and run:"
+-        printf 'sudo --preserve-env=SSH_CONNECTION /usr/local/bin/vpsfortify confirm --run-id %s --token %s\n' "$RUN_ID" "$(state get "$RUN_ID" token)"
++        printf 'sudo --preserve-env=SSH_CONNECTION %s confirm --run-id %s --token %s\n' \
++            "$(confirmation_command_path)" "$RUN_ID" "$(state get "$RUN_ID" token)"
+     else
+         state set "$RUN_ID" status committed
+         cancel_timer "$RUN_ID"
+@@ -96,6 +97,13 @@ harden_run() {
+     trap 'rm -rf -- "$WORK"' EXIT
+     log PASS "Configuration operation completed; transaction $RUN_ID"
+ }
++confirmation_command_path() {
++    case $ROOT in
++        /usr/share/vpsfortify) printf '%s\n' /usr/bin/vpsfortify ;;
++        /usr/local/lib/vpsfortify) printf '%s\n' /usr/local/bin/vpsfortify ;;
++        *) die 'Unknown trusted installation layout for confirmation command' ;;
++    esac
++}
+ confirm_run() {
+     lock_state
+     [[ -n $RUN_ARG && -n $TOKEN ]] || die 'confirm requires --run-id and --token'
+Index: vpsfortify-0.1.0~alpha.2+ds1/tests/unit/test_core.py
+===================================================================
+--- vpsfortify-0.1.0~alpha.2+ds1.orig/tests/unit/test_core.py
++++ vpsfortify-0.1.0~alpha.2+ds1/tests/unit/test_core.py
+@@ -4,6 +4,7 @@ import importlib.util
+ import json
+ import os
+ from pathlib import Path
++import shlex
+ import subprocess
+ import tempfile
+ import unittest
+@@ -28,6 +29,16 @@ class CLI(unittest.TestCase):
+         self.assertEqual(self.cli('--help').returncode, 0)
+         self.assertIn('0.1.0', self.cli('--version').stdout)
+ 
++    def test_transaction_confirmation_path_matches_install_layout(self):
++        for root, expected in (('/usr/share/vpsfortify', '/usr/bin/vpsfortify'),
++                               ('/usr/local/lib/vpsfortify', '/usr/local/bin/vpsfortify')):
++            script = 'ROOT=%s; source %s; confirmation_command_path' % (
++                shlex.quote(root), shlex.quote(str(ROOT / 'core/execution.sh')))
++            result = subprocess.run(['bash', '-c', script], capture_output=True, text=True,
++                                    timeout=10)
++            self.assertEqual(result.returncode, 0, result.stderr)
++            self.assertEqual(result.stdout.strip(), expected)
++
+     def test_native_python_does_not_load_administrator_user_site(self):
+         import sys
+         with tempfile.TemporaryDirectory() as d:

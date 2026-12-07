@@ -23,6 +23,10 @@ def snapshot():
 
 before = snapshot()
 assert run('vpsfortify', '--version').returncode == 0
+prompt = subprocess.run(['bash', '-c',
+    'ROOT=/usr/share/vpsfortify; source /usr/share/vpsfortify/core/execution.sh; confirmation_command_path'],
+    capture_output=True, text=True, timeout=10)
+assert prompt.returncode == 0 and prompt.stdout.strip() == '/usr/bin/vpsfortify'
 assert run('vpsfortify', '--help').returncode == 0
 assert run('vpsfortify', 'plan').returncode == 0
 assert run('vpsfortify', 'audit', '--module', 'ssh,firewall', '--format', 'json').returncode in (0, 2, 3)
