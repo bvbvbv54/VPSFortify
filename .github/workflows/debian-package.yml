@@ -410,6 +410,28 @@ jobs:
           fi
           sudo DEBIAN_FRONTEND=noninteractive autopkgtest --test-name=smoke "$dsc" -- schroot sid-arm64-sbuild 2>&1 | tee "$LOG_DIR/autopkgtest-smoke.log"
           cp -a "$dsc" "$orig" "$RUNNER_TEMP"/vpsfortify_${version}.debian.tar.* "$RUNNER_TEMP"/vpsfortify_${version}*buildinfo "$RUNNER_TEMP"/vpsfortify_${version}*changes "$BUILD_DIR"/*.deb "$BUILD_DIR"/*.buildinfo "$BUILD_DIR"/*.changes "$RUNNER_TEMP/arm64-review/"
+      - name: Record native ARM64 package checksum
+        run: |
+          set -Eeuo pipefail
+          cd "$RUNNER_TEMP/arm64-review"
+          shopt -s nullglob
+          packages=(vpsfortify_*_arm64.deb)
+          [[ ${#packages[@]} == 1 ]]
+          sha256sum "${packages[@]}" > SHA256SUMS
+      - name: Upload native ARM64 package for hardware acceptance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: debian-arm64-native-package-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/arm64-review/*.dsc
+            ${{ runner.temp }}/arm64-review/*.orig.tar.*
+            ${{ runner.temp }}/arm64-review/*.debian.tar.*
+            ${{ runner.temp }}/arm64-review/*_arm64.deb
+            ${{ runner.temp }}/arm64-review/*_arm64.buildinfo
+            ${{ runner.temp }}/arm64-review/*_arm64.changes
+            ${{ runner.temp }}/arm64-review/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
       - name: Test Debian ARM64 package in a disposable full-system guest
         id: arm64_vm
         continue-on-error: true
