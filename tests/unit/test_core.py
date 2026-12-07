@@ -187,7 +187,7 @@ updates_apply
 '''
         result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 1)
-        self.assertIn('will not change or activate', result.stderr)
+        self.assertIn('will not run unattended-upgrades', result.stderr)
         self.assertNotIn('WRITE', result.stdout)
 
     def test_automatic_updates_leave_reboot_setting_unmanaged(self):
@@ -210,6 +210,23 @@ cat "$WORK/effective-vpsfortify-file"
         self.assertIn('APT::Periodic::Unattended-Upgrade "1";', result.stdout)
         self.assertNotIn('Automatic-Reboot', result.stdout)
 
+    def test_explicit_updates_refuse_administrator_enabled_reboot(self):
+        script = '''set -Eeuo pipefail
+source "$1/core/logger.sh"
+source "$1/modules/updates/module.sh"
+PACKAGE_MANAGER=apt SERVICE_REVIEWED=yes APPROVE=yes
+apt-config() { printf 'Unattended-Upgrade::Automatic-Reboot "true";\\n'; }
+lock_state() { printf 'UNEXPECTED LOCK\\n'; }
+apt_preflight() { printf 'UNEXPECTED PREFLIGHT\\n'; }
+apt_security_plan() { printf 'UNEXPECTED PLAN\\n'; }
+unattended-upgrade() { printf 'UNEXPECTED UPDATE\\n'; }
+updates_command apply
+'''
+        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('will not run unattended-upgrades', result.stderr)
+        self.assertNotIn('UNEXPECTED', result.stdout)
+
     def test_update_audit_warns_about_administrator_enabled_reboot(self):
         script = '''set -Eeuo pipefail
 source "$1/modules/updates/module.sh"
@@ -223,6 +240,7 @@ probe() {
     return 1
 }
 have() { [[ $1 == dpkg || $1 == systemctl ]]; }
+apt-config() { printf 'Unattended-Upgrade::Automatic-Reboot "true";\\n'; }
 systemctl() { [[ $1 == is-enabled && $3 == apt-daily-upgrade.timer ]]; }
 finding() { printf '%s %s\\n' "$1" "$4"; }
 updates_audit
@@ -230,6 +248,21 @@ updates_audit
         result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('PATCH-AUTO-REBOOT WARN', result.stdout)
+
+    def test_update_audit_marks_unreadable_reboot_policy_unknown(self):
+        script = '''set -Eeuo pipefail
+source "$1/modules/updates/module.sh"
+PACKAGE_MANAGER=apt
+probe() { case $1 in apt|dpkg|apt-config) return 0 ;; esac; return 1; }
+have() { [[ $1 == dpkg || $1 == systemctl ]]; }
+apt-config() { return 1; }
+systemctl() { [[ $1 == is-enabled && $3 == apt-daily-upgrade.timer ]]; }
+finding() { printf '%s %s\\n' "$1" "$4"; }
+updates_audit
+'''
+        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('PATCH-AUTO-REBOOT UNKNOWN', result.stdout)
 
     def test_fail2ban_apply_requires_service_impact_review(self):
         script = '''set -Eeuo pipefail

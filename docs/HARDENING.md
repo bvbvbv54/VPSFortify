@@ -33,7 +33,8 @@ service restart, and verification of runtime/log ingestion. Update scheduling re
 `SERVICE_REVIEWED=yes`; unattended package upgrades can restart services. The scheduler
 does not change administrator-managed automatic-reboot policy and refuses to enable a new
 schedule when that policy explicitly enables reboot. VPSFortify itself never reboots; a
-reboot-required finding is left for the administrator to schedule. APT dependency
+reboot-required finding is left for the administrator to schedule. Explicit update
+execution also refuses while the effective APT policy enables automatic reboot. APT dependency
 installation/upgrades are explicitly approved and cannot be reversed by restoring
 configuration. Service sandbox changes require a reviewed named service and health endpoint;
 failed health restores the saved drop-in and original health.

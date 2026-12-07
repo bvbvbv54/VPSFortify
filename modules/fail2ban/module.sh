@@ -19,7 +19,7 @@ fail2ban_audit() {
     [[ -n $output ]] && ingestion=WARN
     finding F2B-INGEST fail2ban medium "$ingestion" 'Authentication log ingestion' 'Correct journal match or auth log file' "$output" 'fail2ban-client get sshd journalmatch' 'Review filters against actual authentication events' 'No live login guessing; ingestion not behaviorally proven'
 }
-fail2ban_plan() { printf 'Fail2ban: configure existing package with systemd SSH jail, detected port and nftables action; validate and restart only on change. Packages are not installed implicitly.\n'; }
+fail2ban_plan() { printf 'Fail2ban: configure existing package with systemd SSH jail, detected port and nftables action; SERVICE_REVIEWED=yes is required before a restart on change. Packages are not installed implicitly.\n'; }
 fail2ban_backup() { :; }
 fail2ban_apply() {
     [[ ${SERVICE_REVIEWED:-no} == yes ]] || die 'Set SERVICE_REVIEWED=yes after reviewing the brief fail2ban service restart'

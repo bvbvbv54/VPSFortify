@@ -66,7 +66,8 @@ Follow the [hardening guide](docs/HARDENING.md) before applying a configuration.
 VPSFortify never reboots the host. It reports reboot-required markers for administrator
 review and leaves reboot timing to the operator. Enabling unattended security updates
 requires explicit review because package upgrades can restart services; VPSFortify does
-not alter an existing unattended-upgrades reboot policy. SSH reloads, Fail2ban restarts,
+not alter an existing unattended-upgrades reboot policy and refuses update operations
+while that policy enables reboot. SSH reloads, Fail2ban restarts,
 and selected service restarts are limited to reviewed transactions and may briefly affect
 the named service. See the [hardening guide](docs/HARDENING.md) and `vpsfortify(1)`.
 

@@ -1,5 +1,17 @@
 #!/usr/bin/env bash
 updates_detect() { [[ $PACKAGE_MANAGER == apt || $PACKAGE_MANAGER == dnf ]]; }
+updates_reboot_policy() {
+    local output
+    output=$(apt-config dump) || return 1
+    awk -F'"' '/^Unattended-Upgrade::Automatic-Reboot[[:space:]]/ { value=tolower($2); found=1 } END { print found ? value : "unset" }' <<<"$output"
+}
+updates_require_no_automatic_reboot() {
+    local reboot_policy
+    reboot_policy=$(updates_reboot_policy) || die 'Cannot read the administrator-managed unattended-upgrades reboot policy'
+    case $reboot_policy in
+        true | yes | on | 1) die 'Automatic reboot is enabled by administrator policy; VPSFortify will not run unattended-upgrades under that policy' ;;
+    esac
+}
 updates_audit() {
     local output status=WARN reboot=no reboot_policy=unset
     if [[ $PACKAGE_MANAGER == apt ]]; then
@@ -19,10 +31,16 @@ updates_audit() {
             if grep -q 'Unattended-Upgrade "1"' <<<"$output" && have systemctl && systemctl is-enabled --quiet apt-daily-upgrade.timer; then status=PASS; else status=WARN; fi
         else output=unconfigured; fi
         finding PATCH-AUTO updates high "$status" 'Automatic security update scheduling' 'Enabled periodic unattended upgrades' "$output" 'apt-config dump and timer enablement' 'Review allowed origins and enable unattended upgrades' 'Recent successful installation and restart policy require separate review'
-        output=$(probe apt-config dump | awk -F'"' '/^Unattended-Upgrade::Automatic-Reboot[[:space:]]/ { value=tolower($2) } END { print value }' || true)
-        reboot_policy=${output:-unset}
-        status=PASS
-        case $reboot_policy in true | yes | on | 1) status=WARN ;; esac
+        if reboot_policy=$(updates_reboot_policy 2>/dev/null); then
+            case $reboot_policy in
+                false | no | off | 0) status=PASS ;;
+                true | yes | on | 1 | unset) status=WARN ;;
+                *) status=UNKNOWN ;;
+            esac
+        else
+            reboot_policy=unavailable
+            status=UNKNOWN
+        fi
         finding PATCH-AUTO-REBOOT updates high "$status" 'Unattended-upgrades reboot policy' 'No automatic reboot' "$reboot_policy" 'Effective APT configuration' 'Review administrator-managed unattended-upgrades policy; VPSFortify does not change it' 'An enabled administrator policy may reboot after an unattended upgrade'
     elif [[ $PACKAGE_MANAGER == dnf ]]; then
         finding PATCH-PENDING updates medium UNKNOWN 'DNF security update metadata' 'Reviewed updateinfo from cached repositories' 'Not collected automatically' 'DNF adapter detection' 'Run dnf --cacheonly updateinfo list security manually' 'DNF application remains experimental; audit does not refresh metadata'
@@ -42,11 +60,7 @@ updates_apply() {
         return
     }
     [[ ${SERVICE_REVIEWED:-no} == yes ]] || die 'Set SERVICE_REVIEWED=yes after reviewing package-triggered service restarts during unattended upgrades'
-    local reboot_policy
-    reboot_policy=$(apt-config dump | awk -F'"' '/^Unattended-Upgrade::Automatic-Reboot[[:space:]]/ { value=tolower($2) } END { print value }') || die 'Cannot read the administrator-managed unattended-upgrades reboot policy'
-    case $reboot_policy in
-        true | yes | on | 1) die 'Automatic reboot is enabled by administrator policy; VPSFortify will not change or activate unattended-upgrade scheduling under that policy' ;;
-    esac
+    updates_require_no_automatic_reboot
     cat >"$WORK/auto-upgrades" <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
@@ -75,6 +89,7 @@ updates_command() {
             ;;
         apply)
             [[ ${SERVICE_REVIEWED:-no} == yes ]] || die 'Set SERVICE_REVIEWED=yes after reviewing possible package-triggered service restarts'
+            updates_require_no_automatic_reboot
             lock_state
             [[ $PACKAGE_MANAGER == apt ]] || die 'Security update application currently APT-only'
             apt_preflight

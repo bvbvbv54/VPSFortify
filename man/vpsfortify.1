@@ -120,8 +120,8 @@ VPSFortify never reboots the host. Reboot-required markers are reported for admi
 review; reboot timing remains an operator decision. Enabling unattended security updates
 requires an explicit service-impact review because package upgrades can restart services.
 The tool does not change an existing unattended-upgrades reboot policy and refuses to
-enable its update schedule when that policy explicitly permits automatic reboot. Assessment,
-hardening, rollback and scheduled monitoring do not invoke a reboot.
+enable its update schedule or run unattended-upgrades when that policy explicitly permits
+automatic reboot. Assessment, hardening, rollback and scheduled monitoring do not invoke a reboot.
 .PP
 SSH configuration changes reload sshd after validation. Fail2ban and explicitly selected
 service hardening may restart the affected service. These actions require an approved

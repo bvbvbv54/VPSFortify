@@ -1,3 +1,11 @@
+vpsfortify (0.1.0~alpha.2+ds1-5) experimental; urgency=medium
+
+  * Refuse explicit unattended-upgrade execution when the effective APT policy
+    enables automatic reboot; keep administrator policy unchanged.
+  * Add regression checks for indirect reboot paths and document the guard.
+
+ -- Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>  Mon, 07 Dec 2026 03:00:00 +0000
+
 vpsfortify (0.1.0~alpha.2+ds1-4) experimental; urgency=medium
 
   * Preserve administrator-managed unattended-upgrades reboot policy and
