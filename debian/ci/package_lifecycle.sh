@@ -10,6 +10,12 @@ BUILD_ARCH=${3:?binary architecture is required}
 [[ $(dpkg-deb -f "$DEB_FILE" Version) == "$DEB_VERSION" ]]
 [[ $(dpkg-deb -f "$DEB_FILE" Architecture) == "$BUILD_ARCH" ]]
 
+# These lifecycle checks must not depend on cloud-init having provisioned each
+# validation helper through its package list.
+DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y adequate debsums
+command -v adequate >/dev/null
+command -v debsums >/dev/null
+
 work=$(mktemp -d)
 lock_pid=''
 cleanup() {

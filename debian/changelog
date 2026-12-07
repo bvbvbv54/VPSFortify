@@ -1,3 +1,10 @@
+vpsfortify (0.1.0~alpha.2+ds1-6) experimental; urgency=medium
+
+  * Provision the lifecycle validation tools explicitly in disposable guests;
+    cloud-init's package list did not install adequate on the Trixie image.
+
+ -- Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>  Mon, 07 Dec 2026 03:18:00 +0000
+
 vpsfortify (0.1.0~alpha.2+ds1-5) experimental; urgency=medium
 
   * Refuse explicit unattended-upgrade execution when the effective APT policy
