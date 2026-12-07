@@ -1,3 +1,14 @@
+vpsfortify (0.1.0~alpha.2+ds1-4) experimental; urgency=medium
+
+  * Preserve administrator-managed unattended-upgrades reboot policy and
+    require explicit service-impact review before enabling scheduled upgrades
+    or restarting Fail2ban.
+  * Report an administrator-enabled automatic reboot policy and document that
+    VPSFortify never reboots the host.
+  * Add regression checks for reboot commands and restart authorization.
+
+ -- Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>  Mon, 07 Dec 2026 02:22:00 +0000
+
 vpsfortify (0.1.0~alpha.2+ds1-3) experimental; urgency=medium
 
   * Print the distribution-native command path in SSH transaction

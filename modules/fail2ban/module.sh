@@ -22,6 +22,7 @@ fail2ban_audit() {
 fail2ban_plan() { printf 'Fail2ban: configure existing package with systemd SSH jail, detected port and nftables action; validate and restart only on change. Packages are not installed implicitly.\n'; }
 fail2ban_backup() { :; }
 fail2ban_apply() {
+    [[ ${SERVICE_REVIEWED:-no} == yes ]] || die 'Set SERVICE_REVIEWED=yes after reviewing the brief fail2ban service restart'
     fail2ban_detect || die 'Install fail2ban explicitly before applying this module'
     [[ $INIT == systemd ]] || die 'Fail2ban apply requires systemd journal support'
     have nft || die 'Fail2ban nftables action requires nft'

@@ -152,6 +152,111 @@ updates_verify
         result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_automatic_updates_require_service_restart_review(self):
+        script = '''set -Eeuo pipefail
+source "$1/core/logger.sh"
+source "$1/modules/updates/module.sh"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+SECURITY_UPDATES=automatic SERVICE_REVIEWED=no PACKAGE_MANAGER=apt
+have() { return 0; }
+apt-config() { printf 'Unattended-Upgrade::Automatic-Reboot "false";\\n'; }
+systemctl() { return 0; }
+updates_verify() { return 0; }
+write_config() { printf 'WRITE\\n'; }
+updates_apply
+'''
+        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('SERVICE_REVIEWED=yes', result.stderr)
+        self.assertNotIn('WRITE', result.stdout)
+
+    def test_automatic_updates_preserve_explicit_reboot_policy(self):
+        script = '''set -Eeuo pipefail
+source "$1/core/logger.sh"
+source "$1/modules/updates/module.sh"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+SECURITY_UPDATES=automatic SERVICE_REVIEWED=yes PACKAGE_MANAGER=apt
+have() { return 0; }
+apt-config() { printf 'Unattended-Upgrade::Automatic-Reboot "true";\\n'; }
+systemctl() { return 0; }
+updates_verify() { return 0; }
+write_config() { printf 'WRITE\\n'; }
+updates_apply
+'''
+        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('will not change or activate', result.stderr)
+        self.assertNotIn('WRITE', result.stdout)
+
+    def test_automatic_updates_leave_reboot_setting_unmanaged(self):
+        script = '''set -Eeuo pipefail
+source "$1/core/logger.sh"
+source "$1/modules/updates/module.sh"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+SECURITY_UPDATES=automatic SERVICE_REVIEWED=yes PACKAGE_MANAGER=apt
+have() { return 0; }
+apt-config() { printf 'Unattended-Upgrade::Automatic-Reboot "false";\\n'; }
+systemctl() { return 0; }
+updates_verify() { return 0; }
+write_config() { cp "$2" "$WORK/effective-vpsfortify-file"; }
+updates_apply
+cat "$WORK/effective-vpsfortify-file"
+'''
+        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('APT::Periodic::Unattended-Upgrade "1";', result.stdout)
+        self.assertNotIn('Automatic-Reboot', result.stdout)
+
+    def test_update_audit_warns_about_administrator_enabled_reboot(self):
+        script = '''set -Eeuo pipefail
+source "$1/modules/updates/module.sh"
+PACKAGE_MANAGER=apt
+probe() {
+    case $1 in
+        apt) printf ''; return 0 ;;
+        dpkg) printf ''; return 0 ;;
+        apt-config) printf 'Unattended-Upgrade::Automatic-Reboot "true";\\n'; return 0 ;;
+    esac
+    return 1
+}
+have() { [[ $1 == dpkg || $1 == systemctl ]]; }
+systemctl() { [[ $1 == is-enabled && $3 == apt-daily-upgrade.timer ]]; }
+finding() { printf '%s %s\\n' "$1" "$4"; }
+updates_audit
+'''
+        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('PATCH-AUTO-REBOOT WARN', result.stdout)
+
+    def test_fail2ban_apply_requires_service_impact_review(self):
+        script = '''set -Eeuo pipefail
+source "$1/core/logger.sh"
+source "$1/modules/fail2ban/module.sh"
+SERVICE_REVIEWED=no
+systemctl() { printf 'UNEXPECTED SYSTEMCTL\\n'; }
+fail2ban_apply
+'''
+        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('SERVICE_REVIEWED=yes', result.stderr)
+        self.assertNotIn('UNEXPECTED SYSTEMCTL', result.stdout)
+
+    def test_product_runtime_contains_no_reboot_command(self):
+        import re
+        paths = [ROOT / name for name in ('bin', 'core', 'adapters', 'modules', 'tui', 'scripts', 'security', 'scanning', 'debian')]
+        command = re.compile(r'(?im)^\s*(?:exec\s+)?(?:sudo\s+)?(?:systemctl\s+)?(?:reboot|shutdown|poweroff)\b|\bsystemctl\s+(?:reboot|poweroff|halt)\b')
+        violations = []
+        for base in paths:
+            for path in base.rglob('*'):
+                if path.is_file() and (path.suffix in ('.sh', '.bash', '.py', '.service', '.timer') or
+                                       path.name in ('vpsfortify', 'preinst', 'postinst', 'prerm', 'postrm')):
+                    if command.search(path.read_text(errors='replace')):
+                        violations.append(str(path.relative_to(ROOT)))
+        self.assertEqual(violations, [])
+
 
 class Reports(unittest.TestCase):
     def setUp(self):

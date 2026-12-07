@@ -116,6 +116,19 @@ connection before commitment. Keep independent console access. Pending rollback 
 are not boot-persistent; do not reboot an uncommitted transaction. Autonomous remediation
 is unsupported. Legacy root external scanner profiles refuse execution during migration.
 .PP
+VPSFortify never reboots the host. Reboot-required markers are reported for administrator
+review; reboot timing remains an operator decision. Enabling unattended security updates
+requires an explicit service-impact review because package upgrades can restart services.
+The tool does not change an existing unattended-upgrades reboot policy and refuses to
+enable its update schedule when that policy explicitly permits automatic reboot. Assessment,
+hardening, rollback and scheduled monitoring do not invoke a reboot.
+.PP
+SSH configuration changes reload sshd after validation. Fail2ban and explicitly selected
+service hardening may restart the affected service. These actions require an approved
+transaction; service sandboxing also requires a reviewed service and health check. Rollback
+may reload or restart only services recorded by the transaction to restore their prior
+configuration. Administrators should review service impact and maintain independent access.
+.PP
 Package upgrades and removal must preserve recovery access and protected state. Revoke
 explicitly installed autonomous jobs and finish pending transactions first. Removing or
 purging package files does not erase administrator-generated backups, reports or policies.

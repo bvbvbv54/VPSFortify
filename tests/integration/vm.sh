@@ -339,7 +339,7 @@ if [[ ${VM_SECURITY_ONLY:-0} == 1 ]]; then
     "${SSH[@]}" 'printf "PASS: fresh administrative SSH connection after explicit removal; code removed and protected data retained\n"'
     exit 0
 fi
-"${SSH[@]}" 'printf "ADMIN_USER=vfadmin\nROLLBACK_SECONDS=180\nFIREWALL_REVIEWED=yes\n" | sudo tee /root/reviewed.conf >/dev/null'
+"${SSH[@]}" 'printf "ADMIN_USER=vfadmin\nROLLBACK_SECONDS=180\nFIREWALL_REVIEWED=yes\nSERVICE_REVIEWED=yes\n" | sudo tee /root/reviewed.conf >/dev/null'
 if [[ ${VM_SCANNER_ONLY:-0} == 1 ]]; then
     for engine in lynis grype yara-x aide osquery gitleaks clamav; do
         version=''
@@ -435,9 +435,9 @@ printf 'PASS: unconfirmed SSH policy independently rolled back on deadline; new 
 confirmation=$(grep '^sudo --preserve-env=SSH_CONNECTION .* confirm ' "$VM_DIR/firewall.txt")
 "${SSH[@]}" "$confirmation"
 printf 'PASS: firewall applied with preserved independent administrative SSH access\n'
-"${SSH[@]}" 'sudo vpsfortify harden --module fail2ban --approve'
+"${SSH[@]}" 'sudo vpsfortify harden --module fail2ban --config /root/reviewed.conf --approve'
 "${SSH[@]}" 'set -euo pipefail; sudo fail2ban-client set sshd banip 192.0.2.123 >/dev/null; sudo nft list ruleset | grep 192.0.2.123 >/dev/null; sudo fail2ban-client set sshd unbanip 192.0.2.123 >/dev/null'
-"${SSH[@]}" 'sudo vpsfortify harden --module updates --approve'
+"${SSH[@]}" 'sudo vpsfortify harden --module updates --config /root/reviewed.conf --approve'
 printf 'PASS: Fail2ban jail, synthetic reserved-address ban integration and automatic update scheduling verified\n'
 base64 -w0 tests/integration/guest-service.sh | "${SSH[@]}" 'base64 -d | sudo bash -s'
 "${SSH[@]}" 'sudo reboot' || true

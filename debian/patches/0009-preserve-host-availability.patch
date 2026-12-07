@@ -1,0 +1,320 @@
+Description: Preserve administrator-controlled reboot and service policy
+ Require explicit review before enabling updates that can restart services;
+ leave unattended-upgrades reboot settings under administrator control and
+ refuse enabling VPSFortify scheduling when reboot is explicitly enabled.
+ Document the no-automatic-reboot behavior and guard Fail2ban restarts.
+Author: Mohamed Habib Elkateb <elkateb.mohamedhabib@gmail.com>
+Forwarded: not-needed
+
+diff --git a/README.md b/README.md
+index d5a1d2f..4e7e477 100644
+--- a/README.md
++++ b/README.md
+@@ -63,6 +63,13 @@ Audit creates no persistent toolkit state by default. Exit 2 means failed checks
+ exit 3 means incomplete observations. Reports can contain sensitive metadata.
+ Follow the [hardening guide](docs/HARDENING.md) before applying a configuration.
+ 
++VPSFortify never reboots the host. It reports reboot-required markers for administrator
++review and leaves reboot timing to the operator. Enabling unattended security updates
++requires explicit review because package upgrades can restart services; VPSFortify does
++not alter an existing unattended-upgrades reboot policy. SSH reloads, Fail2ban restarts,
++and selected service restarts are limited to reviewed transactions and may briefly affect
++the named service. See the [hardening guide](docs/HARDENING.md) and `vpsfortify(1)`.
++
+ ## Platforms
+ 
+ Ubuntu 24.04 x86-64 with systemd is the evaluation platform. Other detected Linux
+diff --git a/docs/CONFIGURATION.md b/docs/CONFIGURATION.md
+index d17a6a9..6903a40 100644
+--- a/docs/CONFIGURATION.md
++++ b/docs/CONFIGURATION.md
+@@ -26,6 +26,10 @@ review; they do not establish actual connectivity. SSH/firewall preflight and a
+ administrative connection are still required. Strict profiles also require
+ `STRICT_REVIEWED=yes`. See [hardening](HARDENING.md).
+ 
++`SERVICE_REVIEWED=yes` is required before enabling unattended package upgrades or
++restarting Fail2ban. It acknowledges that package upgrades may restart services and that
++the Fail2ban change briefly restarts its service. It does not authorize a reboot.
++
+ Scanner jobs use a separate, versioned JSON policy. Inspect
+ [the policy example](../examples/security-policy.json) and validate it with
+ `vpsfortify security validate examples/security-policy.json`. Applying a policy requires
+diff --git a/docs/HARDENING.md b/docs/HARDENING.md
+index 5d5495d..a923381 100644
+--- a/docs/HARDENING.md
++++ b/docs/HARDENING.md
+@@ -28,11 +28,15 @@ administrative SSH connection and run those instructions before the deadline. Re
+ original connection is refused. Missing confirmation triggers independent rollback. Do not
+ reboot while confirmation or rollback is pending. Keep an independent provider console.
+ 
+-Fail2ban requires the existing package, an appropriate SSH backend and verification of
+-runtime/log ingestion. Update scheduling configures distribution mechanisms, not a scanner
+-remediation engine. APT dependency installation/upgrades are explicitly approved and cannot
+-be reversed by restoring configuration. Service sandbox changes require a reviewed named
+-service and health endpoint; failed health restores the saved drop-in and original health.
++Fail2ban requires the existing package, an appropriate SSH backend, explicit review of its
++service restart, and verification of runtime/log ingestion. Update scheduling requires
++`SERVICE_REVIEWED=yes`; unattended package upgrades can restart services. The scheduler
++does not change administrator-managed automatic-reboot policy and refuses to enable a new
++schedule when that policy explicitly enables reboot. VPSFortify itself never reboots; a
++reboot-required finding is left for the administrator to schedule. APT dependency
++installation/upgrades are explicitly approved and cannot be reversed by restoring
++configuration. Service sandbox changes require a reviewed named service and health endpoint;
++failed health restores the saved drop-in and original health.
+ 
+ Autonomous Protection remediation is not implemented and is refused. Scanner output never
+ selects arbitrary commands or triggers native hardening. Administrator-approved native
+diff --git a/docs/USAGE.md b/docs/USAGE.md
+index c0076bf..d2f4c63 100644
+--- a/docs/USAGE.md
++++ b/docs/USAGE.md
+@@ -42,7 +42,7 @@ vpsfortify report --module ssh --format html > assessment.html
+ ```
+ 
+ Important fields include ADMIN_USER, SSH_PORT=keep, application TCP/UDP ports,
+-FIREWALL_REVIEWED, ROLLBACK_SECONDS, SECURITY_UPDATES, selected SERVICE and HEALTH_URL.
++FIREWALL_REVIEWED, SERVICE_REVIEWED, ROLLBACK_SECONDS, SECURITY_UPDATES, selected SERVICE and HEALTH_URL.
+ Never use a sample administrator value without checking the actual server. Shell expansions
+ and executable configuration are unsupported. Profiles are reviewed starting points, not
+ evidence of effective protection.
+diff --git a/examples/config.conf b/examples/config.conf
+index 11a5616..a9d2b30 100644
+--- a/examples/config.conf
++++ b/examples/config.conf
+@@ -5,6 +5,8 @@ SSH_PORT=keep
+ APP_TCP_PORTS=80,443
+ APP_UDP_PORTS=
+ FIREWALL_REVIEWED=no
++# Set yes only after reviewing service restarts for the selected operation.
++SERVICE_REVIEWED=no
+ STRICT_REVIEWED=no
+ ROLLBACK_SECONDS=180
+ SECURITY_UPDATES=automatic
+diff --git a/man/vpsfortify.1 b/man/vpsfortify.1
+index eb2ee01..3f0334c 100644
+--- a/man/vpsfortify.1
++++ b/man/vpsfortify.1
+@@ -116,6 +116,19 @@ connection before commitment. Keep independent console access. Pending rollback
+ are not boot-persistent; do not reboot an uncommitted transaction. Autonomous remediation
+ is unsupported. Legacy root external scanner profiles refuse execution during migration.
+ .PP
++VPSFortify never reboots the host. Reboot-required markers are reported for administrator
++review; reboot timing remains an operator decision. Enabling unattended security updates
++requires an explicit service-impact review because package upgrades can restart services.
++The tool does not change an existing unattended-upgrades reboot policy and refuses to
++enable its update schedule when that policy explicitly permits automatic reboot. Assessment,
++hardening, rollback and scheduled monitoring do not invoke a reboot.
++.PP
++SSH configuration changes reload sshd after validation. Fail2ban and explicitly selected
++service hardening may restart the affected service. These actions require an approved
++transaction; service sandboxing also requires a reviewed service and health check. Rollback
++may reload or restart only services recorded by the transaction to restore their prior
++configuration. Administrators should review service impact and maintain independent access.
++.PP
+ Package upgrades and removal must preserve recovery access and protected state. Revoke
+ explicitly installed autonomous jobs and finish pending transactions first. Removing or
+ purging package files does not erase administrator-generated backups, reports or policies.
+diff --git a/modules/fail2ban/module.sh b/modules/fail2ban/module.sh
+index c4a89ce..809f56a 100644
+--- a/modules/fail2ban/module.sh
++++ b/modules/fail2ban/module.sh
+@@ -22,6 +22,7 @@ fail2ban_audit() {
+ fail2ban_plan() { printf 'Fail2ban: configure existing package with systemd SSH jail, detected port and nftables action; validate and restart only on change. Packages are not installed implicitly.\n'; }
+ fail2ban_backup() { :; }
+ fail2ban_apply() {
++    [[ ${SERVICE_REVIEWED:-no} == yes ]] || die 'Set SERVICE_REVIEWED=yes after reviewing the brief fail2ban service restart'
+     fail2ban_detect || die 'Install fail2ban explicitly before applying this module'
+     [[ $INIT == systemd ]] || die 'Fail2ban apply requires systemd journal support'
+     have nft || die 'Fail2ban nftables action requires nft'
+diff --git a/modules/updates/module.sh b/modules/updates/module.sh
+index 249d140..ce39f0f 100644
+--- a/modules/updates/module.sh
++++ b/modules/updates/module.sh
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env bash
+ updates_detect() { [[ $PACKAGE_MANAGER == apt || $PACKAGE_MANAGER == dnf ]]; }
+ updates_audit() {
+-    local output status=WARN reboot=no
++    local output status=WARN reboot=no reboot_policy=unset
+     if [[ $PACKAGE_MANAGER == apt ]]; then
+         output=$(probe apt list --upgradable 2>/dev/null || true)
+         finding PATCH-PENDING updates medium WARN 'Pending package updates from cached metadata' 'Reviewed pending updates' "$output" 'apt list --upgradable; no metadata refresh' 'Use updates check --refresh explicitly then review security updates' 'Metadata may be stale; origin labels do not prove security classification'
+@@ -19,6 +19,11 @@ updates_audit() {
+             if grep -q 'Unattended-Upgrade "1"' <<<"$output" && have systemctl && systemctl is-enabled --quiet apt-daily-upgrade.timer; then status=PASS; else status=WARN; fi
+         else output=unconfigured; fi
+         finding PATCH-AUTO updates high "$status" 'Automatic security update scheduling' 'Enabled periodic unattended upgrades' "$output" 'apt-config dump and timer enablement' 'Review allowed origins and enable unattended upgrades' 'Recent successful installation and restart policy require separate review'
++        output=$(probe apt-config dump | awk -F'"' '/^Unattended-Upgrade::Automatic-Reboot[[:space:]]/ { value=tolower($2) } END { print value }' || true)
++        reboot_policy=${output:-unset}
++        status=PASS
++        case $reboot_policy in true | yes | on | 1) status=WARN ;; esac
++        finding PATCH-AUTO-REBOOT updates high "$status" 'Unattended-upgrades reboot policy' 'No automatic reboot' "$reboot_policy" 'Effective APT configuration' 'Review administrator-managed unattended-upgrades policy; VPSFortify does not change it' 'An enabled administrator policy may reboot after an unattended upgrade'
+     elif [[ $PACKAGE_MANAGER == dnf ]]; then
+         finding PATCH-PENDING updates medium UNKNOWN 'DNF security update metadata' 'Reviewed updateinfo from cached repositories' 'Not collected automatically' 'DNF adapter detection' 'Run dnf --cacheonly updateinfo list security manually' 'DNF application remains experimental; audit does not refresh metadata'
+     else
+@@ -27,7 +32,7 @@ updates_audit() {
+     [[ -f /var/run/reboot-required ]] && reboot=yes
+     finding PATCH-REBOOT updates medium WARN 'Reboot requirement marker' 'Administrator reviews kernel and service restart needs' "$reboot" 'Ubuntu/Debian reboot-required marker' 'Schedule a reviewed reboot when appropriate' 'Absence of marker does not prove no reboot is needed; never rebooted automatically'
+ }
+-updates_plan() { printf 'Updates: configure existing unattended-upgrades timers on APT only; no upgrade or repository refresh during harden. Explicit updates apply uses security resolver, may restart workloads, and cannot undo packages.\n'; }
++updates_plan() { printf 'Updates: configure existing unattended-upgrades timers on APT only after SERVICE_REVIEWED=yes. Package upgrades may restart services; VPSFortify leaves administrator reboot policy unchanged and refuses scheduling when automatic reboot is enabled. No upgrade or repository refresh during harden. Explicit updates apply uses security resolver and cannot undo packages.\n'; }
+ updates_backup() { :; }
+ updates_apply() {
+     [[ $PACKAGE_MANAGER == apt ]] || die 'Automatic updates apply is currently APT-only'
+@@ -36,10 +41,15 @@ updates_apply() {
+         log SKIP 'Automatic updates not selected'
+         return
+     }
++    [[ ${SERVICE_REVIEWED:-no} == yes ]] || die 'Set SERVICE_REVIEWED=yes after reviewing package-triggered service restarts during unattended upgrades'
++    local reboot_policy
++    reboot_policy=$(apt-config dump | awk -F'"' '/^Unattended-Upgrade::Automatic-Reboot[[:space:]]/ { value=tolower($2) } END { print value }') || die 'Cannot read the administrator-managed unattended-upgrades reboot policy'
++    case $reboot_policy in
++        true | yes | on | 1) die 'Automatic reboot is enabled by administrator policy; VPSFortify will not change or activate unattended-upgrade scheduling under that policy' ;;
++    esac
+     cat >"$WORK/auto-upgrades" <<'EOF'
+ APT::Periodic::Update-Package-Lists "1";
+ APT::Periodic::Unattended-Upgrade "1";
+-Unattended-Upgrade::Automatic-Reboot "false";
+ EOF
+     write_config /etc/apt/apt.conf.d/99vpsfortify-periodic "$WORK/auto-upgrades"
+     # Do not change system timer enablement without a reversible service-state record.
+diff --git a/tests/integration/vm.sh b/tests/integration/vm.sh
+index 00eb4af..84b2f8f 100755
+--- a/tests/integration/vm.sh
++++ b/tests/integration/vm.sh
+@@ -339,7 +339,7 @@ if [[ ${VM_SECURITY_ONLY:-0} == 1 ]]; then
+     "${SSH[@]}" 'printf "PASS: fresh administrative SSH connection after explicit removal; code removed and protected data retained\n"'
+     exit 0
+ fi
+-"${SSH[@]}" 'printf "ADMIN_USER=vfadmin\nROLLBACK_SECONDS=180\nFIREWALL_REVIEWED=yes\n" | sudo tee /root/reviewed.conf >/dev/null'
++"${SSH[@]}" 'printf "ADMIN_USER=vfadmin\nROLLBACK_SECONDS=180\nFIREWALL_REVIEWED=yes\nSERVICE_REVIEWED=yes\n" | sudo tee /root/reviewed.conf >/dev/null'
+ if [[ ${VM_SCANNER_ONLY:-0} == 1 ]]; then
+     for engine in lynis grype yara-x aide osquery gitleaks clamav; do
+         version=''
+@@ -435,9 +435,9 @@ printf 'PASS: unconfirmed SSH policy independently rolled back on deadline; new
+ confirmation=$(grep '^sudo --preserve-env=SSH_CONNECTION .* confirm ' "$VM_DIR/firewall.txt")
+ "${SSH[@]}" "$confirmation"
+ printf 'PASS: firewall applied with preserved independent administrative SSH access\n'
+-"${SSH[@]}" 'sudo vpsfortify harden --module fail2ban --approve'
++"${SSH[@]}" 'sudo vpsfortify harden --module fail2ban --config /root/reviewed.conf --approve'
+ "${SSH[@]}" 'set -euo pipefail; sudo fail2ban-client set sshd banip 192.0.2.123 >/dev/null; sudo nft list ruleset | grep 192.0.2.123 >/dev/null; sudo fail2ban-client set sshd unbanip 192.0.2.123 >/dev/null'
+-"${SSH[@]}" 'sudo vpsfortify harden --module updates --approve'
++"${SSH[@]}" 'sudo vpsfortify harden --module updates --config /root/reviewed.conf --approve'
+ printf 'PASS: Fail2ban jail, synthetic reserved-address ban integration and automatic update scheduling verified\n'
+ base64 -w0 tests/integration/guest-service.sh | "${SSH[@]}" 'base64 -d | sudo bash -s'
+ "${SSH[@]}" 'sudo reboot' || true
+diff --git a/tests/unit/test_core.py b/tests/unit/test_core.py
+index b8c9740..c194990 100644
+--- a/tests/unit/test_core.py
++++ b/tests/unit/test_core.py
+@@ -152,6 +152,111 @@ updates_verify
+         result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+         self.assertEqual(result.returncode, 0, result.stderr)
+ 
++    def test_automatic_updates_require_service_restart_review(self):
++        script = '''set -Eeuo pipefail
++source "$1/core/logger.sh"
++source "$1/modules/updates/module.sh"
++WORK=$(mktemp -d)
++trap 'rm -rf "$WORK"' EXIT
++SECURITY_UPDATES=automatic SERVICE_REVIEWED=no PACKAGE_MANAGER=apt
++have() { return 0; }
++apt-config() { printf 'Unattended-Upgrade::Automatic-Reboot "false";\\n'; }
++systemctl() { return 0; }
++updates_verify() { return 0; }
++write_config() { printf 'WRITE\\n'; }
++updates_apply
++'''
++        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
++        self.assertEqual(result.returncode, 1)
++        self.assertIn('SERVICE_REVIEWED=yes', result.stderr)
++        self.assertNotIn('WRITE', result.stdout)
++
++    def test_automatic_updates_preserve_explicit_reboot_policy(self):
++        script = '''set -Eeuo pipefail
++source "$1/core/logger.sh"
++source "$1/modules/updates/module.sh"
++WORK=$(mktemp -d)
++trap 'rm -rf "$WORK"' EXIT
++SECURITY_UPDATES=automatic SERVICE_REVIEWED=yes PACKAGE_MANAGER=apt
++have() { return 0; }
++apt-config() { printf 'Unattended-Upgrade::Automatic-Reboot "true";\\n'; }
++systemctl() { return 0; }
++updates_verify() { return 0; }
++write_config() { printf 'WRITE\\n'; }
++updates_apply
++'''
++        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
++        self.assertEqual(result.returncode, 1)
++        self.assertIn('will not change or activate', result.stderr)
++        self.assertNotIn('WRITE', result.stdout)
++
++    def test_automatic_updates_leave_reboot_setting_unmanaged(self):
++        script = '''set -Eeuo pipefail
++source "$1/core/logger.sh"
++source "$1/modules/updates/module.sh"
++WORK=$(mktemp -d)
++trap 'rm -rf "$WORK"' EXIT
++SECURITY_UPDATES=automatic SERVICE_REVIEWED=yes PACKAGE_MANAGER=apt
++have() { return 0; }
++apt-config() { printf 'Unattended-Upgrade::Automatic-Reboot "false";\\n'; }
++systemctl() { return 0; }
++updates_verify() { return 0; }
++write_config() { cp "$2" "$WORK/effective-vpsfortify-file"; }
++updates_apply
++cat "$WORK/effective-vpsfortify-file"
++'''
++        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
++        self.assertEqual(result.returncode, 0, result.stderr)
++        self.assertIn('APT::Periodic::Unattended-Upgrade "1";', result.stdout)
++        self.assertNotIn('Automatic-Reboot', result.stdout)
++
++    def test_update_audit_warns_about_administrator_enabled_reboot(self):
++        script = '''set -Eeuo pipefail
++source "$1/modules/updates/module.sh"
++PACKAGE_MANAGER=apt
++probe() {
++    case $1 in
++        apt) printf ''; return 0 ;;
++        dpkg) printf ''; return 0 ;;
++        apt-config) printf 'Unattended-Upgrade::Automatic-Reboot "true";\\n'; return 0 ;;
++    esac
++    return 1
++}
++have() { [[ $1 == dpkg || $1 == systemctl ]]; }
++systemctl() { [[ $1 == is-enabled && $3 == apt-daily-upgrade.timer ]]; }
++finding() { printf '%s %s\\n' "$1" "$4"; }
++updates_audit
++'''
++        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
++        self.assertEqual(result.returncode, 0, result.stderr)
++        self.assertIn('PATCH-AUTO-REBOOT WARN', result.stdout)
++
++    def test_fail2ban_apply_requires_service_impact_review(self):
++        script = '''set -Eeuo pipefail
++source "$1/core/logger.sh"
++source "$1/modules/fail2ban/module.sh"
++SERVICE_REVIEWED=no
++systemctl() { printf 'UNEXPECTED SYSTEMCTL\\n'; }
++fail2ban_apply
++'''
++        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
++        self.assertEqual(result.returncode, 1)
++        self.assertIn('SERVICE_REVIEWED=yes', result.stderr)
++        self.assertNotIn('UNEXPECTED SYSTEMCTL', result.stdout)
++
++    def test_product_runtime_contains_no_reboot_command(self):
++        import re
++        paths = [ROOT / name for name in ('bin', 'core', 'adapters', 'modules', 'tui', 'scripts', 'security', 'scanning', 'debian')]
++        command = re.compile(r'(?im)^\s*(?:exec\s+)?(?:sudo\s+)?(?:systemctl\s+)?(?:reboot|shutdown|poweroff)\b|\bsystemctl\s+(?:reboot|poweroff|halt)\b')
++        violations = []
++        for base in paths:
++            for path in base.rglob('*'):
++                if path.is_file() and (path.suffix in ('.sh', '.bash', '.py', '.service', '.timer') or
++                                       path.name in ('vpsfortify', 'preinst', 'postinst', 'prerm', 'postrm')):
++                    if command.search(path.read_text(errors='replace')):
++                        violations.append(str(path.relative_to(ROOT)))
++        self.assertEqual(violations, [])
++
+ 
+ class Reports(unittest.TestCase):
+     def setUp(self):
