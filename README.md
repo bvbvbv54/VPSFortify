@@ -17,6 +17,13 @@ an independent rollback timer restores unconfirmed changes.
 console access available before applying hardening. Review the [limitations](docs/LIMITATIONS.md),
 especially pending transactions, scanner coverage and platform compatibility.
 
+## Contents
+
+[Features](#features) · [Installation](#installation) · [Quick start](#quick-start) ·
+[Change workflow](#change-workflow) · [Platforms](#platforms) ·
+[Documentation](#documentation) · [Contributing](#contributing) ·
+[Security](#security-reporting) · [License](#license)
+
 ## Features
 
 ![VPSFortify terminal menu](docs/assets/menu.png)
@@ -63,6 +70,36 @@ Audit creates no persistent toolkit state by default. Exit 2 means failed checks
 exit 3 means incomplete observations. Reports can contain sensitive metadata.
 Follow the [hardening guide](docs/HARDENING.md) before applying a configuration.
 
+| Command | Purpose |
+| --- | --- |
+| `vpsfortify audit --module ssh,firewall` | Assess selected host controls without changing them. |
+| `vpsfortify plan --profile recommended` | Review the proposed profile operations. |
+| `vpsfortify scanner list --format terminal` | Check scanner availability and operating modes. |
+| `vpsfortify backup list` | Review configuration transactions and recovery records. |
+| `vpsfortify monitor status` | Inspect the read-only assessment timer. |
+| `vpsfortify --help` | Show global options and command forms. |
+
+## Change workflow
+
+Changes are previewed before application. VPSFortify records original files and service
+state, stages reviewed operations under a bounded rollback timer, then verifies the
+effective configuration. SSH and firewall changes remain pending until a separate
+administrative connection confirms access; an expired or failed transaction restores
+the recorded configuration. Package operations and changes outside the transaction
+store are not fully reversible.
+
+```mermaid
+flowchart LR
+    P[Review plan] --> B[Back up configuration]
+    B --> S[Stage authorized changes]
+    S --> V[Verify effective settings]
+    V --> A{SSH or firewall change?}
+    A -->|Yes| F[Confirm from a fresh admin connection]
+    A -->|No| C[Commit]
+    F --> C
+    S -. timeout or failure .-> R[Restore recorded configuration]
+```
+
 VPSFortify never reboots the host. It reports reboot-required markers for administrator
 review and leaves reboot timing to the operator. Enabling unattended security updates
 requires explicit review because package upgrades can restart services; VPSFortify does
@@ -79,10 +116,14 @@ See the [compatibility matrix](docs/COMPATIBILITY.md).
 
 ## Documentation
 
-Start with the [user documentation](docs/README.md) for configuration, assessment,
-hardening, scanners, reporting and recovery. The [architecture](docs/ARCHITECTURE.md),
-[security model](docs/PRIVILEGE-MODEL.md), compatibility notes and Debian packaging guide
-cover implementation and maintenance details.
+| Guide | Covers |
+| --- | --- |
+| [User documentation](docs/README.md) | Installation, assessment, hardening, scanners, reports and recovery. |
+| [Terminal captures](docs/assets/README.md) | Interface, findings, previews, reports and recovery screens. |
+| [Architecture](docs/ARCHITECTURE.md) | Modules, transaction flow and trust boundaries. |
+| [Privilege model](docs/PRIVILEGE-MODEL.md) | Administrative operations, workers and isolation. |
+| [Compatibility](docs/COMPATIBILITY.md) | Tested platforms and unverified behavior. |
+| [Debian packaging](docs/DISTRIBUTION.md) | Package layout, build and review status. |
 
 ## Contributing
 
