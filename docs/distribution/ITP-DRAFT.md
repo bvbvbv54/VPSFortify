@@ -1,6 +1,6 @@
 # ITP draft — owner review required
 
-**Not submitted. No Debian bug number has been assigned.** On 5 December 2026, exact-name web searches of Debian's WNPP tracker, BTS, and package search returned no VPSFortify result. Search indexes can lag; rerun `wnpp-check --exact vpsfortify` and search the BTS immediately before filing.
+**Not submitted. No Debian bug number has been assigned.** On 7 December 2026, the all-suite Debian package-name search returned no result, the WNPP project search showed no matching entry, and the current WNPP BTS report query showed no matching VPSFortify report. Search indexes can lag; recheck the archive, WNPP and BTS immediately before filing.
 
 ```text
 To: submit@bugs.debian.org
