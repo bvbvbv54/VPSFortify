@@ -10,6 +10,14 @@ RUNNER = ROOT / "tests" / "integration" / "vm.sh"
 
 
 class VmRunnerTests(unittest.TestCase):
+    def test_guest_ready_marker_follows_ssh_service_and_listener_checks(self):
+        runner = RUNNER.read_text()
+        runcmd = runner.split("runcmd:\n", 1)[1].split("EOF", 1)[0]
+
+        self.assertLess(runcmd.index("ssh-keygen, -A"), runcmd.index("VPSFORTIFY_GUEST_READY"))
+        self.assertLess(runcmd.index("systemctl, is-active"), runcmd.index("VPSFORTIFY_GUEST_READY"))
+        self.assertLess(runcmd.index("ss -H -ltn sport = :22"), runcmd.index("VPSFORTIFY_GUEST_READY"))
+
     def test_required_kvm_absence_blocks_before_image_download(self):
         with tempfile.TemporaryDirectory() as temporary:
             temp_path = Path(temporary)

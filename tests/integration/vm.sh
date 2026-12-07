@@ -121,7 +121,10 @@ write_files:
       ignoreip = 127.0.0.1/8 ::1 10.0.2.2
 runcmd:
   - [sh, -c, 'systemctl disable --now ssh.socket || true']
+  - [ssh-keygen, -A]
   - [systemctl, enable, --now, ssh.service]
+  - [systemctl, is-active, --quiet, ssh.service]
+  - [sh, -c, 'ss -H -ltn sport = :22 | grep -q .']
   - [touch, /var/tmp/vpsfortify-guest-ready]
   - [echo, VPSFORTIFY_GUEST_READY]
 EOF
@@ -205,8 +208,10 @@ done
         printf 'GUEST_READINESS_TIMEOUT virtualization=QEMU-TCG timeout_seconds=%s qemu_alive=yes\n' \
             "$VM_READY_TIMEOUT_SECONDS" >&2
     else
-        printf 'GUEST_READINESS_FAILED virtualization=%s timeout_seconds=%s qemu_alive=no\n' \
-            "$VM_VIRTUALIZATION" "$VM_READY_TIMEOUT_SECONDS" >&2
+        qemu_alive=no
+        kill -0 "$QEMU_PID" 2>/dev/null && qemu_alive=yes
+        printf 'GUEST_READINESS_FAILED virtualization=%s timeout_seconds=%s qemu_alive=%s\n' \
+            "$VM_VIRTUALIZATION" "$VM_READY_TIMEOUT_SECONDS" "$qemu_alive" >&2
     fi
     tail -80 "$VM_DIR/console.log"
     exit 1
