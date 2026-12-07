@@ -1,3 +1,12 @@
+vpsfortify (0.1.0~alpha.2+ds1-7) experimental; urgency=medium
+
+  * Treat an expired transient rollback timer as already stopped after
+    restoring a committed configuration transaction; retain failure handling
+    for active timers and system manager errors.
+  * Add regression coverage for expired and loaded rollback timer units.
+
+ -- Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>  Mon, 07 Dec 2026 04:48:00 +0100
+
 vpsfortify (0.1.0~alpha.2+ds1-6) experimental; urgency=medium
 
   * Provision the lifecycle validation tools explicitly in disposable guests;

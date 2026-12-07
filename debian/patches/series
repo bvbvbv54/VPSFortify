@@ -8,3 +8,4 @@
 0008-distro-native-confirmation-command.patch
 0009-preserve-host-availability.patch
 0010-guard-explicit-updates-from-reboot.patch
+0011-handle-expired-rollback-timers.patch

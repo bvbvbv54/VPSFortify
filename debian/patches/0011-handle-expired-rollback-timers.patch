@@ -1,0 +1,53 @@
+Description: Treat expired transaction timers as already cancelled
+ The rollback service can restore a committed transaction after its transient
+ timer has expired. systemctl stop then reports that the timer unit is not
+ loaded, even though restoration succeeded. Check LoadState first so rollback
+ remains idempotent without masking system manager or stop failures.
+Forwarded: https://github.com/bvbvbv54/VPSFortify/pull/3
+Author: Mohamed Habib ElKateb <elkateb.mohamedhabib@gmail.com>
+Last-Update: 2026-12-07
+diff --git a/core/transaction.sh b/core/transaction.sh
+index 7db6255..2482c1f 100644
+--- a/core/transaction.sh
++++ b/core/transaction.sh
+@@ -40 +40 @@ cancel_timer() {
+-    local unit
++    local unit load_state
+@@ -42 +42,5 @@ cancel_timer() {
+-    if [[ -n $unit ]]; then systemctl stop "$unit.timer"; fi
++    if [[ -n $unit ]]; then
++        load_state=$(systemctl show -p LoadState --value "$unit.timer") || return 1
++        [[ $load_state == not-found ]] && return 0
++        systemctl stop "$unit.timer"
++    fi
+diff --git a/tests/unit/test_core.py b/tests/unit/test_core.py
+index 65893bb..922e3fb 100644
+--- a/tests/unit/test_core.py
++++ b/tests/unit/test_core.py
+@@ -144,0 +145,26 @@ if rollback_run synthetic; then exit 99; else exit 0; fi
++    def test_cancel_timer_accepts_an_expired_transient_unit(self):
++        script = '''set -Eeuo pipefail
++source "$1/core/transaction.sh"
++state() { [[ $1 == get && $3 == timer ]] && printf 'vpsfortify-rollback-synthetic'; }
++systemctl() { [[ $1 == show ]] && { printf 'not-found'; return 0; }; return 99; }
++cancel_timer synthetic
++'''
++        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
++        self.assertEqual(result.returncode, 0, result.stderr)
++
++    def test_cancel_timer_stops_a_loaded_transient_unit(self):
++        script = '''set -Eeuo pipefail
++source "$1/core/transaction.sh"
++state() { [[ $1 == get && $3 == timer ]] && printf 'vpsfortify-rollback-synthetic'; }
++systemctl() {
++    case $1 in
++        show) printf 'loaded' ;;
++        stop) [[ $2 == vpsfortify-rollback-synthetic.timer ]] ;;
++        *) return 99 ;;
++    esac
++}
++cancel_timer synthetic
++'''
++        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
++        self.assertEqual(result.returncode, 0, result.stderr)
++
