@@ -111,9 +111,11 @@ the named service. See the [hardening guide](docs/HARDENING.md) and `vpsfortify(
 
 ## Platforms
 
-Ubuntu 24.04 x86-64 with systemd is the evaluation platform. Other detected Linux
-systems are unverified. OS recognition does not establish feature support.
-See the [compatibility matrix](docs/COMPATIBILITY.md).
+Ubuntu 24.04 x86-64 with systemd remains the disposable VM evaluation platform. The
+Debian package candidate has also been exercised on a physical Raspberry Pi 5 running
+Debian 12 ARM64; this does not establish Debian Sid or general ARM64 release support.
+Other detected systems remain unverified. OS recognition does not establish feature
+support. See the [compatibility matrix](docs/COMPATIBILITY.md).
 
 ## Documentation
 
