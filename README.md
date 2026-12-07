@@ -84,8 +84,9 @@ Follow the [hardening guide](docs/HARDENING.md) before applying a configuration.
 Changes are previewed before application. VPSFortify records original files and service
 state, stages reviewed operations under a bounded rollback timer, then verifies the
 effective configuration. SSH and firewall changes remain pending until a separate
-administrative connection confirms access; an expired or failed transaction restores
-the recorded configuration. Package operations and changes outside the transaction
+administrative connection confirms access. Failed operations trigger rollback handling;
+the timer attempts restoration for unconfirmed changes. Review transaction state if
+restoration reports a failure. Package operations and changes outside the transaction
 store are not fully reversible.
 
 ```mermaid
@@ -97,7 +98,7 @@ flowchart LR
     A -->|Yes| F[Confirm from a fresh admin connection]
     A -->|No| C[Commit]
     F --> C
-    S -. timeout or failure .-> R[Restore recorded configuration]
+    S -. timeout or failure .-> R[Attempt rollback]
 ```
 
 VPSFortify never reboots the host. It reports reboot-required markers for administrator
