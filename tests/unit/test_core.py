@@ -142,6 +142,32 @@ if rollback_run synthetic; then exit 99; else exit 0; fi
         self.assertNotIn('WRONG-SUCCESS', result.stdout)
         self.assertNotIn('[ROLLBACK]', result.stderr)
 
+    def test_cancel_timer_accepts_an_expired_transient_unit(self):
+        script = '''set -Eeuo pipefail
+source "$1/core/transaction.sh"
+state() { [[ $1 == get && $3 == timer ]] && printf 'vpsfortify-rollback-synthetic'; }
+systemctl() { [[ $1 == show ]] && { printf 'not-found'; return 0; }; return 99; }
+cancel_timer synthetic
+'''
+        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_cancel_timer_stops_a_loaded_transient_unit(self):
+        script = '''set -Eeuo pipefail
+source "$1/core/transaction.sh"
+state() { [[ $1 == get && $3 == timer ]] && printf 'vpsfortify-rollback-synthetic'; }
+systemctl() {
+    case $1 in
+        show) printf 'loaded' ;;
+        stop) [[ $2 == vpsfortify-rollback-synthetic.timer ]] ;;
+        *) return 99 ;;
+    esac
+}
+cancel_timer synthetic
+'''
+        result = subprocess.run(['bash', '-c', script, 'test', str(ROOT)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_update_verification_reads_complete_configuration(self):
         script = '''set -Eeuo pipefail
 source "$1/modules/updates/module.sh"
