@@ -8,7 +8,12 @@ VM_DIR=$(mktemp -d /tmp/vpsfortify-vm.XXXXXXXX)
 QEMU_PID=''
 stop_qemu() {
     if [[ -n $QEMU_PID ]]; then
-        kill "$QEMU_PID" 2>/dev/null || true
+        kill -TERM "$QEMU_PID" 2>/dev/null || true
+        for _ in {1..20}; do
+            kill -0 "$QEMU_PID" 2>/dev/null || break
+            sleep 0.1
+        done
+        kill -KILL "$QEMU_PID" 2>/dev/null || true
         wait "$QEMU_PID" 2>/dev/null || true
         QEMU_PID=''
     fi
@@ -35,6 +40,8 @@ cleanup() {
     rm -rf -- "$VM_DIR"
 }
 trap cleanup EXIT
+trap 'printf "GUEST_TEST_INTERRUPTED signal=INT\n" >&2; exit 130' INT
+trap 'printf "GUEST_TEST_INTERRUPTED signal=TERM\n" >&2; exit 143' TERM
 CACHE_DIR=${VM_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/vpsfortify}
 mkdir -p "$CACHE_DIR"
 case "$VM_DISTRO:$VM_ARCH" in
@@ -67,12 +74,19 @@ case "$VM_DISTRO:$VM_ARCH" in
         exit 2
         ;;
 esac
+if [[ ${VM_REQUIRE_KVM:-0} == 1 ]]; then
+    VM_KVM_DEVICE=${VM_KVM_DEVICE:-/dev/kvm}
+    if [[ ! -r $VM_KVM_DEVICE || ! -w $VM_KVM_DEVICE ]]; then
+        printf 'GUEST_KVM_UNAVAILABLE device=%s; full-system test not started\n' "$VM_KVM_DEVICE" >&2
+        exit 78
+    fi
+fi
 IMAGE=$CACHE_DIR/$IMAGE_NAME
 if [[ ! -s $IMAGE ]]; then
-    curl --fail --location --retry 2 --output "$IMAGE.part" "$IMAGE_URL/$IMAGE_NAME"
+    curl --fail --location --retry 2 --connect-timeout 10 --max-time 180 --output "$IMAGE.part" "$IMAGE_URL/$IMAGE_NAME"
     mv -- "$IMAGE.part" "$IMAGE"
 fi
-curl --fail --location --retry 2 --output "$CACHE_DIR/$SUMS_NAME" "$IMAGE_URL/$SUMS_NAME"
+curl --fail --location --retry 2 --connect-timeout 10 --max-time 180 --output "$CACHE_DIR/$SUMS_NAME" "$IMAGE_URL/$SUMS_NAME"
 awk -v name="$IMAGE_NAME" '
     {
         file = $2
@@ -153,13 +167,14 @@ fi
 QEMU_PID=$!
 SSH=(ssh -F /dev/null -i "$VM_DIR/key" -p "$VM_SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$VM_DIR/known_hosts" -o ConnectTimeout=3 -o ControlMaster=no -o ControlPath=none vfadmin@127.0.0.1)
 ready=0
-VM_READY_ATTEMPTS=${VM_READY_ATTEMPTS:-150}
-if [[ ! $VM_READY_ATTEMPTS =~ ^[1-9][0-9]*$ ]] || ((VM_READY_ATTEMPTS > 1800)); then
-    printf 'VM_READY_ATTEMPTS must be between 1 and 1800\n' >&2
+VM_READY_TIMEOUT_SECONDS=${VM_READY_TIMEOUT_SECONDS:-$(( ${VM_READY_ATTEMPTS:-150} * 2 ))}
+if [[ ! $VM_READY_TIMEOUT_SECONDS =~ ^[1-9][0-9]*$ ]] || ((VM_READY_TIMEOUT_SECONDS > 1800)); then
+    printf 'VM_READY_TIMEOUT_SECONDS must be between 1 and 1800\n' >&2
     exit 2
 fi
-printf 'guest_ready_timeout_seconds=%s virtualization=%s\n' "$((VM_READY_ATTEMPTS * 2))" "$VM_VIRTUALIZATION"
-for ((attempt = 0; attempt < VM_READY_ATTEMPTS; attempt++)); do
+printf 'guest_ready_timeout_seconds=%s virtualization=%s\n' "$VM_READY_TIMEOUT_SECONDS" "$VM_VIRTUALIZATION"
+ready_deadline=$((SECONDS + VM_READY_TIMEOUT_SECONDS))
+while ((SECONDS < ready_deadline)); do
     if ! grep -q VPSFORTIFY_GUEST_READY "$VM_DIR/console.log"; then
         if grep -Fq 'Dependency failed for boot-efi.mount' "$VM_DIR/console.log" &&
             grep -Fq 'Emergency Mode' "$VM_DIR/console.log"; then
@@ -174,8 +189,8 @@ for ((attempt = 0; attempt < VM_READY_ATTEMPTS; attempt++)); do
         sleep 2
         continue
     fi
-    if [[ ! -s $VM_DIR/known_hosts ]]; then ssh-keyscan -p "$VM_SSH_PORT" 127.0.0.1 >"$VM_DIR/known_hosts" 2>/dev/null || true; fi
-    if "${SSH[@]}" test -f /var/tmp/vpsfortify-guest-ready 2>/dev/null; then
+    if [[ ! -s $VM_DIR/known_hosts ]]; then timeout 5 ssh-keyscan -p "$VM_SSH_PORT" 127.0.0.1 >"$VM_DIR/known_hosts" 2>/dev/null || true; fi
+    if timeout 5 "${SSH[@]}" test -f /var/tmp/vpsfortify-guest-ready 2>/dev/null; then
         ready=1
         break
     fi
@@ -188,10 +203,10 @@ done
 [[ $ready == 1 ]] || {
     if [[ $VM_ARCH == arm64 && $VM_VIRTUALIZATION == QEMU-TCG ]] && kill -0 "$QEMU_PID" 2>/dev/null; then
         printf 'GUEST_READINESS_TIMEOUT virtualization=QEMU-TCG timeout_seconds=%s qemu_alive=yes\n' \
-            "$((VM_READY_ATTEMPTS * 2))" >&2
+            "$VM_READY_TIMEOUT_SECONDS" >&2
     else
         printf 'GUEST_READINESS_FAILED virtualization=%s timeout_seconds=%s qemu_alive=no\n' \
-            "$VM_VIRTUALIZATION" "$((VM_READY_ATTEMPTS * 2))" >&2
+            "$VM_VIRTUALIZATION" "$VM_READY_TIMEOUT_SECONDS" >&2
     fi
     tail -80 "$VM_DIR/console.log"
     exit 1

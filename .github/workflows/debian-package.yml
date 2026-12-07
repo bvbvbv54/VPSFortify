@@ -434,13 +434,14 @@ jobs:
           retention-days: 14
       - name: Test Debian ARM64 package in a disposable full-system guest
         id: arm64_vm
+        timeout-minutes: 20
         continue-on-error: true
         run: |
           set -Eeuo pipefail
           LOG_DIR="$RUNNER_TEMP/arm64-review/logs"
           BUILD_DIR="$RUNNER_TEMP/arm64-review"
           version="$(dpkg-parsechangelog -SVersion)"
-          VM_DEB_PATH="$BUILD_DIR/vpsfortify_${version}_arm64.deb" VM_DISTRO=debian-sid VM_ARCH=arm64 VM_PACKAGE_ONLY=1 VM_MEMORY=1536 VM_READY_ATTEMPTS=1800 VM_CONSOLE_LOG="$LOG_DIR/package-vm-sid-arm64-console.log" bash tests/integration/vm.sh 2>&1 | tee "$LOG_DIR/package-vm-sid-arm64.log"
+          VM_DEB_PATH="$BUILD_DIR/vpsfortify_${version}_arm64.deb" VM_DISTRO=debian-sid VM_ARCH=arm64 VM_PACKAGE_ONLY=1 VM_MEMORY=1536 VM_REQUIRE_KVM=1 VM_READY_TIMEOUT_SECONDS=900 VM_CONSOLE_LOG="$LOG_DIR/package-vm-sid-arm64-console.log" bash tests/integration/vm.sh 2>&1 | tee "$LOG_DIR/package-vm-sid-arm64.log"
       - name: Classify ARM64 guest boot result
         if: always()
         env:
@@ -449,8 +450,19 @@ jobs:
           set -Eeuo pipefail
           LOG_FILE="$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log"
           PLAIN_LOG="$LOG_FILE.plain"
+          mkdir -p "$(dirname "$LOG_FILE")"
+          touch "$LOG_FILE"
           sed -E 's/\x1B\[[0-?]*[ -/]*[@-~]//g' "$LOG_FILE" > "$PLAIN_LOG"
           if [[ "$ARM64_VM_OUTCOME" == success ]]; then
+            exit 0
+          fi
+          if [[ "$ARM64_VM_OUTCOME" == cancelled ]]; then
+            printf '%s\n' 'GUEST_TEST_CANCELLED outcome=cancelled; no guest readiness result is claimed.' | tee -a "$LOG_FILE" "$PLAIN_LOG"
+            printf '%s\n' 'BLOCKED: the full-system ARM64 job was cancelled before the guest result was recorded; native ARM64 build and smoke results remain separate.'
+            exit 0
+          fi
+          if grep -Fq 'GUEST_KVM_UNAVAILABLE' "$PLAIN_LOG"; then
+            printf '%s\n' 'BLOCKED: the ARM64 runner has no usable KVM device; QEMU TCG full-system boot was not started. Native ARM64 build and smoke results remain separate.'
             exit 0
           fi
           if [[ -s "$LOG_FILE" ]] && grep -Fq 'Dependency failed for boot-efi.mount' "$PLAIN_LOG" && grep -Fq 'Emergency Mode' "$PLAIN_LOG"; then
@@ -478,8 +490,17 @@ jobs:
             rm -rf -- "$RUNNER_TEMP/arm64-review/build"
           fi
           arm64_vm_status="${{ steps.arm64_vm.outcome }}"
+          arm64_vm_outcome="$arm64_vm_status"
           if [[ "$arm64_vm_status" == failure && -s "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log" ]]; then
             sed -E 's/\x1B\[[0-?]*[ -/]*[@-~]//g' "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log" > "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log.plain"
+          fi
+          if [[ "$arm64_vm_status" == cancelled ]]; then
+            printf '%s\n' 'GUEST_TEST_CANCELLED outcome=cancelled; no guest readiness result is claimed.' >> "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log"
+            sed -E 's/\x1B\[[0-?]*[ -/]*[@-~]//g' "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log" > "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log.plain"
+            arm64_vm_status=blocked
+          fi
+          if [[ "$arm64_vm_status" == failure ]] && grep -Fq 'GUEST_KVM_UNAVAILABLE' "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log.plain"; then
+            arm64_vm_status=blocked
           fi
           if [[ "$arm64_vm_status" == failure ]] && grep -Fq 'Dependency failed for boot-efi.mount' "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log.plain" && grep -Fq 'Emergency Mode' "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log.plain"; then
             arm64_vm_status=blocked
@@ -487,7 +508,7 @@ jobs:
           if [[ "$arm64_vm_status" == failure ]] && grep -Fq 'GUEST_READINESS_TIMEOUT virtualization=QEMU-TCG' "$RUNNER_TEMP/arm64-review/logs/package-vm-sid-arm64.log.plain"; then
             arm64_vm_status=blocked
           fi
-          VALIDATION_STAGES="build-arm64=${{ steps.build-arm64.outcome }};package-vm-arm64=$arm64_vm_status" \
+          ARM64_VM_RAW_OUTCOME="$arm64_vm_outcome" VALIDATION_STAGES="build-arm64=${{ steps.build-arm64.outcome }};package-vm-arm64=$arm64_vm_status" \
             python3 debian/ci/write_validation_manifest.py "$RUNNER_TEMP/arm64-review"
       - name: Upload ARM64 validation evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

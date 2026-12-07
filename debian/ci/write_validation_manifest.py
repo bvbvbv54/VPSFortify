@@ -103,6 +103,8 @@ for name, path in vm_logs.items():
     plain_content = ansi_escape.sub("", content)
     blocked_for_efi = "Dependency failed for boot-efi.mount" in plain_content and "Emergency Mode" in plain_content
     blocked_for_tcg_timeout = "GUEST_READINESS_TIMEOUT virtualization=QEMU-TCG" in plain_content
+    blocked_for_kvm = "GUEST_KVM_UNAVAILABLE" in plain_content
+    blocked_for_cancel = "GUEST_TEST_CANCELLED" in plain_content
     metadata = {}
     for line in content.splitlines():
         if line.startswith(("VM target=", "host_distribution=", "runner_distribution=", "host_pid1=",
@@ -114,10 +116,12 @@ for name, path in vm_logs.items():
                             "resource_test_")):
             metadata.setdefault("observations", []).append(line)
     vm_environments[name] = {
-        "status": "PASS" if passed else "BLOCKED" if blocked_for_efi or blocked_for_tcg_timeout else "FAIL",
+        "status": "PASS" if passed else "BLOCKED" if blocked_for_efi or blocked_for_tcg_timeout or blocked_for_kvm or blocked_for_cancel else "FAIL",
         "evidence": path.relative_to(root).as_posix(),
         **({"block_reason": "ARM64 cloud guest did not finish readiness within the configured QEMU TCG timeout; native ARM64 build and autopkgtest remain separate evidence."} if blocked_for_tcg_timeout else {}),
         **({"block_reason": "ARM64 cloud guest reached emergency mode because its EFI partition UUID was unavailable."} if blocked_for_efi else {}),
+        **({"block_reason": "ARM64 full-system validation requires KVM, which was unavailable; the guest was not started."} if blocked_for_kvm else {}),
+        **({"block_reason": "ARM64 full-system validation was cancelled before a guest result was recorded."} if blocked_for_cancel else {}),
         **metadata,
     }
 
@@ -137,6 +141,7 @@ manifest = {
     "suite": "sid (unstable build environment)",
     "tool_versions": tool_versions,
     "validation_stages": stages,
+    "arm64_vm_step_outcome": os.environ.get("ARM64_VM_RAW_OUTCOME", "not-run"),
     "vm_environments": vm_environments,
     "unit_tests": tests,
     "process_exit_statuses": {
@@ -151,6 +156,7 @@ manifest = {
         "Container tests do not establish systemd or kernel enforcement guarantees; those require the separate disposable VM stage.",
         "No dedicated external VPS test is performed by these CI jobs; VM resource measurements are not VPS measurements.",
         "ARM64 guest mode is recorded as KVM or QEMU-TCG; QEMU-TCG is full-system emulation, not native ARM64 execution.",
+        "ARM64 full-system validation is not counted as passed when KVM is unavailable or the guest step is cancelled.",
         "The package is unsigned until the maintainer signs the source upload.",
     ],
 }
