@@ -1,0 +1,64 @@
+Description: prevent runtime Python bytecode in package-managed code
+ Python isolated mode ignores PYTHONDONTWRITEBYTECODE.  Pass -B to every
+ installed application, worker, report parser and cleanup interpreter so
+ privileged execution does not create unowned files under /usr/share.
+Author: VPSFortify maintainers
+Forwarded: not-needed
+Last-Update: 2026-12-07
+
+diff --git a/bin/vpsfortify b/bin/vpsfortify
+index f08545e..5951468 100755
+--- a/bin/vpsfortify
++++ b/bin/vpsfortify
+@@ -6,7 +6,7 @@ export LC_ALL=C
+ unset CDPATH ENV BASH_ENV PYTHONPATH PYTHONHOME
+ ROOT=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd -P)
+ readonly ROOT
+-PYTHON=/usr/bin/python3
++PYTHON="$ROOT/scripts/python3-isolated.sh"
+ [[ -x $PYTHON ]] || {
+     printf '[FAIL] Python 3 is required for safe state and reports\n' >&2
+     exit 1
+diff --git a/scripts/python3-isolated.sh b/scripts/python3-isolated.sh
+new file mode 100755
+index 0000000..8083fdb
+--- /dev/null
++++ b/scripts/python3-isolated.sh
+@@ -0,0 +1,2 @@
++#!/bin/sh
++exec /usr/bin/python3 -B "$@"
+diff --git a/security/control.py b/security/control.py
+index ed8d725..3bb21d0 100644
+--- a/security/control.py
++++ b/security/control.py
+@@ -327,7 +327,7 @@ def main(argv=None):
+         try:
+             # The privileged parent only opens an authorized read-only descriptor.
+             # A fresh, unprivileged image receives clean environment and no other FDs.
+-            child = subprocess.run(['/usr/bin/python3', '-I', '-S', str(ROOT / 'security/view_report.py'),
++            child = subprocess.run(['/usr/bin/python3', '-B', '-I', '-S', str(ROOT / 'security/view_report.py'),
+                                     effective.get('InvocationID', ''), effective.get('ActiveState', ''),
+                                     effective.get('Result', '')], stdin=stream, close_fds=True,
+                                    env=dict(ENV, HOME='/nonexistent', TMPDIR='/tmp'), cwd='/',
+diff --git a/security/units.py b/security/units.py
+index 3f18e8c..699b4fd 100644
+--- a/security/units.py
++++ b/security/units.py
+@@ -22,7 +22,7 @@ def service(j, protected=()):
+         '[Unit]', 'Description=VPSFortify approved job ' + j['id'],
+         'ConditionPathExists=/etc/vpsfortify/autonomous.json',
+         '[Service]', 'Type=oneshot', 'User=' + user, 'Group=' + user, 'Slice=vpsfortify-security.slice',
+-        'ExecStart=/usr/bin/python3 -I -S ' + str(ROOT / 'security/worker.py') + ' ' + j['id'],
++        'ExecStart=/usr/bin/python3 -B -I -S ' + str(ROOT / 'security/worker.py') + ' ' + j['id'],
+         'WorkingDirectory=' + str(work), 'Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C LC_ALL=C',
+         'TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=16M,nr_inodes=2048,mode=1777 /var/tmp:rw,nosuid,nodev,noexec,size=16M,nr_inodes=2048,mode=1777',
+         'UMask=0077', 'NoNewPrivileges=yes',
+@@ -49,7 +49,7 @@ def service(j, protected=()):
+     if op in ('grype-db', 'clamav-db'):
+         lines += ['RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX',
+                   'CacheDirectory=vpsfortify-job-' + j['id'], 'CacheDirectoryMode=0700',
+-                  'ExecStopPost=/usr/bin/python3 -I -S ' + str(ROOT / 'security/cleanup.py') + ' ' + j['id']]
++                  'ExecStopPost=/usr/bin/python3 -B -I -S ' + str(ROOT / 'security/cleanup.py') + ' ' + j['id']]
+     else:
+         lines += ['PrivateNetwork=yes', 'RestrictAddressFamilies=none', 'SystemCallFilter=~socket connect']
+     if not elevated or op == 'aide-protected':

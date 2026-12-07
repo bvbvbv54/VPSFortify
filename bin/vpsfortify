@@ -6,7 +6,7 @@ export LC_ALL=C
 unset CDPATH ENV BASH_ENV PYTHONPATH PYTHONHOME
 ROOT=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd -P)
 readonly ROOT
-PYTHON=/usr/bin/python3
+PYTHON="$ROOT/scripts/python3-isolated.sh"
 [[ -x $PYTHON ]] || {
     printf '[FAIL] Python 3 is required for safe state and reports\n' >&2
     exit 1

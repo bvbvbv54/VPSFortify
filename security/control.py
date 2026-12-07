@@ -327,7 +327,7 @@ def main(argv=None):
         try:
             # The privileged parent only opens an authorized read-only descriptor.
             # A fresh, unprivileged image receives clean environment and no other FDs.
-            child = subprocess.run(['/usr/bin/python3', '-I', '-S', str(ROOT / 'security/view_report.py'),
+            child = subprocess.run(['/usr/bin/python3', '-B', '-I', '-S', str(ROOT / 'security/view_report.py'),
                                     effective.get('InvocationID', ''), effective.get('ActiveState', ''),
                                     effective.get('Result', '')], stdin=stream, close_fds=True,
                                    env=dict(ENV, HOME='/nonexistent', TMPDIR='/tmp'), cwd='/',

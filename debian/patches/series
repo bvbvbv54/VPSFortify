@@ -4,3 +4,4 @@
 0004-exclude-logo-reference-from-source.patch
 0005-disposable-vm-distro-matrix.patch
 0006-drop-removed-cpu-accounting-directive.patch
+0007-disable-runtime-bytecode.patch

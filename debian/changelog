@@ -1,4 +1,9 @@
-vpsfortify (0.1.0~alpha.2+ds1-1) experimental; urgency=medium
+vpsfortify (0.1.0~alpha.2+ds1-2) experimental; urgency=medium
+
+  * Prevent isolated Python runtime invocations from writing bytecode into
+    package-managed code under /usr/share/vpsfortify.
+  * Exercise scanner health and assert the installed code tree remains clean
+    in the offline package smoke test.
 
   * Prepare Debian packaging for upstream alpha.2; no ITP has been filed or
     assigned.

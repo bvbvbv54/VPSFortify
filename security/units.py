@@ -22,7 +22,7 @@ def service(j, protected=()):
         '[Unit]', 'Description=VPSFortify approved job ' + j['id'],
         'ConditionPathExists=/etc/vpsfortify/autonomous.json',
         '[Service]', 'Type=oneshot', 'User=' + user, 'Group=' + user, 'Slice=vpsfortify-security.slice',
-        'ExecStart=/usr/bin/python3 -I -S ' + str(ROOT / 'security/worker.py') + ' ' + j['id'],
+        'ExecStart=/usr/bin/python3 -B -I -S ' + str(ROOT / 'security/worker.py') + ' ' + j['id'],
         'WorkingDirectory=' + str(work), 'Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin LANG=C LC_ALL=C',
         'TemporaryFileSystem=/tmp:rw,nosuid,nodev,noexec,size=16M,nr_inodes=2048,mode=1777 /var/tmp:rw,nosuid,nodev,noexec,size=16M,nr_inodes=2048,mode=1777',
         'UMask=0077', 'NoNewPrivileges=yes',
@@ -49,7 +49,7 @@ def service(j, protected=()):
     if op in ('grype-db', 'clamav-db'):
         lines += ['RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX',
                   'CacheDirectory=vpsfortify-job-' + j['id'], 'CacheDirectoryMode=0700',
-                  'ExecStopPost=/usr/bin/python3 -I -S ' + str(ROOT / 'security/cleanup.py') + ' ' + j['id']]
+                  'ExecStopPost=/usr/bin/python3 -B -I -S ' + str(ROOT / 'security/cleanup.py') + ' ' + j['id']]
     else:
         lines += ['PrivateNetwork=yes', 'RestrictAddressFamilies=none', 'SystemCallFilter=~socket connect']
     if not elevated or op == 'aide-protected':

@@ -17,11 +17,16 @@ dpkg --install "$DEB_FILE"
 [[ $(vpsfortify --version) == *"$CLI_VERSION"* ]]
 vpsfortify --help >/dev/null
 vpsfortify plan >/dev/null
+vpsfortify scanner health --format json >/dev/null
 set +e
 vpsfortify audit --module ssh,firewall --format json >/dev/null
 status=$?
 set -e
 (( status == 0 || status == 2 || status == 3 ))
+if find /usr/share/vpsfortify -type d -name __pycache__ -print -quit | grep -q .; then
+    printf 'runtime wrote Python bytecode into package-managed code' >&2
+    exit 1
+fi
 for path in /etc/vpsfortify /var/lib/vpsfortify /var/lib/vpsfortify-workers; do
     [[ ! -e $path ]] || { printf 'offline package install or read-only CLI created toolkit state: %s\n' "$path" >&2; exit 1; }
 done
