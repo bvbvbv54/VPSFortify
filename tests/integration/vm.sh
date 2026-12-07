@@ -167,7 +167,7 @@ fi
 QEMU_PID=$!
 SSH=(ssh -F /dev/null -i "$VM_DIR/key" -p "$VM_SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$VM_DIR/known_hosts" -o ConnectTimeout=3 -o ControlMaster=no -o ControlPath=none vfadmin@127.0.0.1)
 ready=0
-VM_READY_TIMEOUT_SECONDS=${VM_READY_TIMEOUT_SECONDS:-$(( ${VM_READY_ATTEMPTS:-150} * 2 ))}
+VM_READY_TIMEOUT_SECONDS=${VM_READY_TIMEOUT_SECONDS:-$((${VM_READY_ATTEMPTS:-150} * 2))}
 if [[ ! $VM_READY_TIMEOUT_SECONDS =~ ^[1-9][0-9]*$ ]] || ((VM_READY_TIMEOUT_SECONDS > 1800)); then
     printf 'VM_READY_TIMEOUT_SECONDS must be between 1 and 1800\n' >&2
     exit 2
